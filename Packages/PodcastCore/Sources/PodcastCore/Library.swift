@@ -1,0 +1,256 @@
+import Foundation
+import GRDB
+
+/// The local podcast library. Every read and write of saved data goes through here.
+public final class Library: Sendable {
+    private let database: any DatabaseWriter
+
+    public init(path: String) throws {
+        var configuration = Configuration()
+        configuration.busyMode = .timeout(5)
+        database = try DatabasePool(path: path, configuration: configuration)
+        try Self.migrator.migrate(database)
+    }
+
+    /// An empty library that lives only in memory, for tests and previews.
+    public init() throws {
+        database = try DatabaseQueue()
+        try Self.migrator.migrate(database)
+    }
+
+    private static var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("v1") { db in
+            try db.create(table: "podcast") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("feedURL", .text).notNull().unique()
+                t.column("title", .text).notNull()
+                t.column("author", .text)
+                t.column("summary", .text)
+                t.column("artworkURL", .text)
+                t.column("websiteURL", .text)
+                t.column("etag", .text)
+                t.column("lastModified", .text)
+                t.column("lastRefreshedAt", .datetime)
+                t.column("lastError", .text)
+                t.column("subscribedAt", .datetime).notNull()
+            }
+            try db.create(table: "episode") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("podcastId", .integer).notNull().references("podcast", onDelete: .cascade)
+                t.column("identity", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("audioURL", .text).notNull()
+                t.column("notesHTML", .text)
+                t.column("publishedAt", .datetime).notNull()
+                t.column("duration", .double)
+                t.column("position", .double).notNull().defaults(to: 0)
+                t.column("lastPlayedAt", .datetime)
+                t.column("playedAt", .datetime)
+                t.uniqueKey(["podcastId", "identity"])
+            }
+            try db.create(index: "episode_published", on: "episode", columns: ["publishedAt"])
+            try db.create(index: "episode_podcast_published", on: "episode", columns: ["podcastId", "publishedAt"])
+            // Deliberately not linked to other tables: an unsubscribe must outlive its podcast.
+            try db.create(table: "change") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("kind", .text).notNull()
+                t.column("feedURL", .text).notNull()
+                t.column("episodeIdentity", .text)
+                t.column("position", .double)
+                t.column("duration", .double)
+                t.column("changedAt", .datetime).notNull()
+            }
+        }
+        return migrator
+    }
+
+    // MARK: Reading
+
+    private static let episodeQuery = """
+        SELECT episode.id, episode.podcastId, podcast.title AS podcastTitle, podcast.artworkURL,
+               episode.title, episode.audioURL, episode.publishedAt, episode.duration,
+               episode.position, episode.lastPlayedAt, episode.playedAt
+        FROM episode JOIN podcast ON podcast.id = episode.podcastId
+        """
+
+    private static func fetchPodcasts(_ db: Database) throws -> [Podcast] {
+        try Podcast.fetchAll(db, sql: "SELECT * FROM podcast ORDER BY title COLLATE NOCASE, id")
+    }
+
+    private static func fetchEpisodes(_ db: Database, podcastID: Int64?, limit: Int) throws -> [EpisodeSummary] {
+        let filter = podcastID == nil ? "" : "WHERE episode.podcastId = :podcast"
+        return try EpisodeSummary.fetchAll(
+            db,
+            sql: "\(episodeQuery) \(filter) ORDER BY episode.publishedAt DESC, episode.id DESC LIMIT :limit",
+            arguments: podcastID.map { ["podcast": $0, "limit": limit] } ?? ["limit": limit])
+    }
+
+    public func podcasts() async throws -> [Podcast] {
+        try await database.read { try Self.fetchPodcasts($0) }
+    }
+
+    public func episodes(podcastID: Int64? = nil, limit: Int = .max) async throws -> [EpisodeSummary] {
+        try await database.read { try Self.fetchEpisodes($0, podcastID: podcastID, limit: limit) }
+    }
+
+    public func episode(id: Int64) throws -> EpisodeSummary? {
+        try database.read {
+            try EpisodeSummary.fetchOne($0, sql: "\(Self.episodeQuery) WHERE episode.id = ?", arguments: [id])
+        }
+    }
+
+    /// The unfinished episode heard most recently, offered again at launch.
+    public func lastPlayedEpisode() throws -> EpisodeSummary? {
+        try database.read {
+            try EpisodeSummary.fetchOne(
+                $0,
+                sql: """
+                    \(Self.episodeQuery) WHERE episode.lastPlayedAt IS NOT NULL AND episode.playedAt IS NULL
+                    ORDER BY episode.lastPlayedAt DESC LIMIT 1
+                    """)
+        }
+    }
+
+    public func changes() async throws -> [LibraryChange] {
+        try await database.read { try LibraryChange.fetchAll($0, sql: "SELECT * FROM change ORDER BY id") }
+    }
+
+    /// Emits the current podcasts, then again after every change to them.
+    public func observePodcasts() -> AsyncValueObservation<[Podcast]> {
+        ValueObservation.tracking { try Self.fetchPodcasts($0) }
+            .removeDuplicates().values(in: database)
+    }
+
+    /// Emits the newest episodes, then again after every change to them.
+    public func observeEpisodes(podcastID: Int64?, limit: Int) -> AsyncValueObservation<[EpisodeSummary]> {
+        ValueObservation.tracking { try Self.fetchEpisodes($0, podcastID: podcastID, limit: limit) }
+            .removeDuplicates().values(in: database)
+    }
+
+    // MARK: Subscriptions
+
+    func podcastID(feedURL: URL) async throws -> Int64? {
+        try await database.read {
+            try Int64.fetchOne($0, sql: "SELECT id FROM podcast WHERE feedURL = ?", arguments: [feedURL.absoluteString])
+        }
+    }
+
+    @discardableResult
+    func subscribe(to feedURL: URL, feed: ParsedFeed, validators: FeedValidators, now: Date = .now) async throws
+        -> Int64
+    {
+        try await database.write { db in
+            if let id = try Int64.fetchOne(
+                db, sql: "SELECT id FROM podcast WHERE feedURL = ?", arguments: [feedURL.absoluteString])
+            {
+                throw FeedError.alreadySubscribed(podcastID: id)
+            }
+            try db.execute(
+                sql: "INSERT INTO podcast (feedURL, title, subscribedAt) VALUES (?, ?, ?)",
+                arguments: [feedURL.absoluteString, feed.title, now])
+            let id = db.lastInsertedRowID
+            try Self.apply(feed, validators: validators, to: id, now: now, in: db)
+            try db.execute(
+                sql: "INSERT INTO change (kind, feedURL, changedAt) VALUES ('subscribe', ?, ?)",
+                arguments: [feedURL.absoluteString, now])
+            return id
+        }
+    }
+
+    public func unsubscribe(podcastID: Int64, now: Date = .now) async throws {
+        try await database.write { db in
+            try db.execute(
+                sql: """
+                    INSERT INTO change (kind, feedURL, changedAt) SELECT 'unsubscribe', feedURL, ? FROM podcast WHERE id = ?
+                    """, arguments: [now, podcastID])
+            try db.execute(sql: "DELETE FROM podcast WHERE id = ?", arguments: [podcastID])
+        }
+    }
+
+    // MARK: Refreshing
+
+    func update(podcastID: Int64, with feed: ParsedFeed, validators: FeedValidators, now: Date = .now) async throws {
+        try await database.write { try Self.apply(feed, validators: validators, to: podcastID, now: now, in: $0) }
+    }
+
+    /// Records a refresh that brought nothing new: `error` is nil if the feed was unchanged.
+    func finishRefresh(podcastID: Int64, error: String?, now: Date = .now) async throws {
+        try await database.write {
+            try $0.execute(
+                sql: "UPDATE podcast SET lastError = ?, lastRefreshedAt = ? WHERE id = ?",
+                arguments: [error, now, podcastID])
+        }
+    }
+
+    private static func apply(
+        _ feed: ParsedFeed, validators: FeedValidators, to podcastID: Int64, now: Date, in db: Database
+    ) throws {
+        try db.execute(
+            sql: """
+                UPDATE podcast SET title = ?, author = ?, summary = ?, artworkURL = ?, websiteURL = ?,
+                    etag = ?, lastModified = ?, lastRefreshedAt = ?, lastError = NULL WHERE id = ?
+                """,
+            arguments: [
+                feed.title, feed.author, feed.summary, feed.artworkURL?.absoluteString,
+                feed.websiteURL?.absoluteString, validators.etag, validators.lastModified, now, podcastID,
+            ])
+        // The podcast may have been unsubscribed while its feed was downloading.
+        guard db.changesCount > 0 else { return }
+
+        // Episodes that left the feed stay in the library, so listening history survives.
+        let upsert = try db.makeStatement(
+            sql: """
+                INSERT INTO episode (podcastId, identity, title, audioURL, notesHTML, publishedAt, duration)
+                VALUES (:podcast, :identity, :title, :audio, :notes, COALESCE(:published, :now), :duration)
+                ON CONFLICT (podcastId, identity) DO UPDATE SET
+                    title = excluded.title, audioURL = excluded.audioURL, notesHTML = excluded.notesHTML,
+                    publishedAt = COALESCE(:published, publishedAt), duration = COALESCE(excluded.duration, duration)
+                """)
+        for episode in feed.episodes {
+            try upsert.execute(arguments: [
+                "podcast": podcastID, "identity": episode.identity, "title": episode.title,
+                "audio": episode.audioURL.absoluteString, "notes": episode.notesHTML,
+                "published": episode.publishedAt, "now": now, "duration": episode.duration,
+            ])
+        }
+    }
+
+    // MARK: Playback state
+
+    /// Saves how far the listener got. Set `isStopping` when playback pauses or ends,
+    /// so the change log gets one entry per listening stretch, not one every few seconds.
+    ///
+    /// Synchronous so that it completes even while the app is quitting.
+    public func savePosition(
+        episodeID: Int64, position: Double, duration: Double?, isStopping: Bool, now: Date = .now
+    ) throws {
+        try database.write { db in
+            try db.execute(
+                sql: """
+                    UPDATE episode SET position = ?, duration = COALESCE(?, duration), lastPlayedAt = ?, playedAt = NULL
+                    WHERE id = ?
+                    """, arguments: [position, duration, now, episodeID])
+            if isStopping { try Self.logPlay(episodeID: episodeID, position: position, now: now, in: db) }
+        }
+    }
+
+    public func setPlayed(_ isPlayed: Bool, episodeID: Int64, now: Date = .now) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE episode SET playedAt = ?, position = 0 WHERE id = ?",
+                arguments: [isPlayed ? now : nil, episodeID])
+            try Self.logPlay(episodeID: episodeID, position: isPlayed ? nil : 0, now: now, in: db)
+        }
+    }
+
+    /// A nil `position` means the episode was heard to the end.
+    private static func logPlay(episodeID: Int64, position: Double?, now: Date, in db: Database) throws {
+        try db.execute(
+            sql: """
+                INSERT INTO change (kind, feedURL, episodeIdentity, position, duration, changedAt)
+                SELECT 'play', podcast.feedURL, episode.identity, COALESCE(?, episode.duration), episode.duration, ?
+                FROM episode JOIN podcast ON podcast.id = episode.podcastId WHERE episode.id = ?
+                """, arguments: [position, now, episodeID])
+    }
+}
