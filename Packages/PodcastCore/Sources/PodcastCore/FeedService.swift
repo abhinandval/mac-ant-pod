@@ -53,6 +53,11 @@ public struct FeedService: Sendable {
         return url
     }
 
+    /// Whether the text is a feed address and not words to search for.
+    public static func looksLikeAddress(_ input: String) -> Bool {
+        !input.trimmingCharacters(in: .whitespaces).contains(" ") && (try? normalize(input)) != nil
+    }
+
     @discardableResult
     public func subscribe(to address: String) async throws -> Int64 {
         let url = try Self.normalize(address)

@@ -65,7 +65,7 @@ struct LibraryView: View {
                         .disabled(model.isRefreshing || model.podcasts.isEmpty)
                         .help("Check all podcasts for new episodes")
                     Button("Add Podcast", systemImage: "plus") { model.isAddingPodcast = true }
-                        .help("Add a podcast by its feed address")
+                        .help("Find a podcast or add one by its feed address")
                 }
             }
         }
@@ -170,54 +170,6 @@ private struct PodcastRow: View {
                     .help(error)
                     .accessibilityLabel("Refresh failed: \(error)")
             }
-        }
-    }
-}
-
-private struct AddPodcastView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var address = ""
-    @State private var error: String?
-    @State private var request: Task<Void, Never>?
-
-    var body: some View {
-        Form {
-            TextField("Feed address:", text: $address, prompt: Text(verbatim: "https://example.com/feed.xml"))
-                .onSubmit(add)
-                .disabled(request != nil)
-            if let error { Text(error).foregroundStyle(.red) }
-        }
-        .padding()
-        .frame(width: 440)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel", role: .cancel) {
-                    request?.cancel()
-                    dismiss()
-                }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Add", action: add)
-                    .disabled(request != nil || address.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-            if request != nil {
-                ToolbarItem(placement: .status) { ProgressView().controlSize(.small) }
-            }
-        }
-    }
-
-    private func add() {
-        guard request == nil else { return }
-        error = nil
-        request = Task {
-            do {
-                try await model.addPodcast(address)
-                dismiss()
-            } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
-            }
-            request = nil
         }
     }
 }
