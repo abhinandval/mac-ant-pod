@@ -20,7 +20,7 @@ struct MacAntPodApp: App {
         }
         .defaultSize(width: 960, height: 640)
         .commands {
-            if let model = delegate.model { AppCommands(model: model, player: model.player) }
+            if let model = delegate.model { AppCommands(model: model) }
         }
     }
 }
@@ -46,32 +46,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
 
     func applicationWillTerminate(_: Notification) { model?.player.pause() }
-}
-
-struct AppCommands: Commands {
-    @Bindable var model: AppModel
-    let player: Player
-
-    var body: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("Add Podcast…", systemImage: "plus") { model.isAddingPodcast = true }
-                .keyboardShortcut("n")
-            Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
-                .keyboardShortcut("r")
-                .disabled(model.isRefreshing || model.podcasts.isEmpty)
-        }
-        CommandMenu("Playback") {
-            Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
-                .keyboardShortcut(.space, modifiers: [])
-                .disabled(player.episode == nil)
-            Button("Skip Forward") { player.skip(Player.forwardInterval) }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .shift])
-                .disabled(player.episode == nil)
-            Button("Skip Back") { player.skip(-Player.backInterval) }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .shift])
-                .disabled(player.episode == nil)
-            Divider()
-            SpeedPicker(player: player)
-        }
-    }
 }

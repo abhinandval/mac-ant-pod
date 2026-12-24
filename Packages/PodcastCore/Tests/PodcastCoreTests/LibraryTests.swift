@@ -38,7 +38,7 @@ actor FakeServer {
         await server.set(url, .init(body: rss(item("A", guid: "a") + item("B", guid: "b"))))
         let id = try await service.subscribe(to: "example.com/feed")
         #expect(try await library.podcasts().map(\.title) == ["Show"])
-        #expect(Set(try await library.episodes(podcastID: id).map(\.title)) == ["A", "B"])
+        #expect(Set(try await library.episodes(.podcast(id)).map(\.title)) == ["A", "B"])
         #expect(try await library.changes().map(\.kind) == [.subscribe])
     }
 
@@ -117,7 +117,7 @@ actor FakeServer {
         try library.savePosition(episodeID: id, position: 10, duration: nil, isStopping: true)
         #expect(try library.lastPlayedEpisode()?.position == 10)
 
-        try library.setPlayed(true, episodeID: id)
+        try library.setPlayed(true, [id])
         #expect(try library.lastPlayedEpisode() == nil)
         #expect(try library.episode(id: id)?.isPlayed == true)
 

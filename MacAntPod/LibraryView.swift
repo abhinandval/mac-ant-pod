@@ -4,19 +4,29 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(Player.self) private var player
+    @Environment(\.undoManager) private var undoManager
     @State private var podcastToRemove: Podcast?
 
     var body: some View {
         @Bindable var model = model
         @Bindable var player = player
+        @Bindable var browser = model.browser
 
         NavigationSplitView {
-            List(selection: $model.selection) {
-                Label("All Episodes", systemImage: "list.bullet").tag(AppModel.Selection.allEpisodes)
+            List(
+                selection: Binding<EpisodeFilter?> {
+                    browser.filter
+                } set: {
+                    if let new = $0 { browser.filter = new }
+                }
+            ) {
+                Label("Inbox", systemImage: "tray").badge(model.counts.inbox).tag(EpisodeFilter.inbox)
+                Label("Queue", systemImage: "list.number").badge(model.counts.queue).tag(EpisodeFilter.queue)
+                Label("All Episodes", systemImage: "waveform").tag(EpisodeFilter.all)
                 Section("Subscriptions") {
                     ForEach(model.podcasts) { podcast in
                         PodcastRow(podcast: podcast)
-                            .tag(AppModel.Selection.podcast(podcast.id))
+                            .tag(EpisodeFilter.podcast(podcast.id))
                             .contextMenu {
                                 Button("Refresh") { model.refresh(podcast) }
                                 Divider()
@@ -37,14 +47,17 @@ struct LibraryView: View {
                         Button("Add Podcast…") { model.isAddingPodcast = true }
                     }
                 } else {
-                    EpisodeList(podcast: model.selectedPodcast).id(model.selection)
+                    EpisodeList(podcast: model.selectedPodcast, browser: browser).id(browser.filter)
                 }
             }
-            .navigationTitle(model.selectedPodcast?.title ?? "All Episodes")
+            .navigationTitle(title)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if player.episode != nil { PlayerBar() }
             }
             .toolbar {
+                if browser.filter == .queue {
+                    ToolbarItem { QueueOptions(browser: browser) }
+                }
                 ToolbarItemGroup {
                     Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
                         .disabled(model.isRefreshing || model.podcasts.isEmpty)
@@ -55,6 +68,8 @@ struct LibraryView: View {
             }
         }
         .task { await model.observePodcasts() }
+        .task { await model.observeCounts() }
+        .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }
         .sheet(isPresented: $model.isAddingPodcast) { AddPodcastView() }
         .confirmationDialog(
             "Unsubscribe from “\(podcastToRemove?.title ?? "")”?",
@@ -70,7 +85,45 @@ struct LibraryView: View {
             Text("Its episodes and your listening progress will be removed from this Mac.")
         }
         .alert("Something Went Wrong", message: $model.errorMessage)
+        .alert("Something Went Wrong", message: $browser.errorMessage)
         .alert("Can’t Play Episode", message: $player.errorMessage)
+    }
+
+    private var title: String {
+        switch model.browser.filter {
+        case .inbox: "Inbox"
+        case .queue: "Queue"
+        case .all: "All Episodes"
+        case .podcast: model.selectedPodcast?.title ?? ""
+        }
+    }
+}
+
+private struct QueueOptions: View {
+    @Bindable var browser: EpisodeBrowser
+
+    var body: some View {
+        Menu("Queue Options", systemImage: "arrow.up.arrow.down") {
+            Section("Sort By") {
+                ForEach(QueueSort.allCases, id: \.self) { sort in
+                    Button(title(sort)) { browser.sortQueue(sort) }
+                }
+            }
+            .disabled(browser.isQueueLocked)
+            Toggle("Lock Order", isOn: $browser.isQueueLocked)
+        }
+        .help("Sort the queue or lock its order")
+    }
+
+    private func title(_ sort: QueueSort) -> LocalizedStringKey {
+        switch sort {
+        case .newestFirst: "Newest First"
+        case .oldestFirst: "Oldest First"
+        case .shortestFirst: "Shortest First"
+        case .longestFirst: "Longest First"
+        case .podcast: "Podcast"
+        case .title: "Title"
+        }
     }
 }
 

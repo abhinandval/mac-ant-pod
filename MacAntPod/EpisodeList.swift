@@ -2,68 +2,70 @@ import PodcastCore
 import SwiftUI
 
 struct EpisodeList: View {
-    private static let pageSize = 200
-
-    /// Nil shows episodes from every podcast.
+    /// Set when the list shows a single podcast.
     let podcast: Podcast?
-    @Environment(AppModel.self) private var model
+    @Bindable var browser: EpisodeBrowser
     @Environment(Player.self) private var player
-    @State private var episodes: [EpisodeSummary]?
-    @State private var limit = pageSize
-    @State private var selection: Int64?
 
     var body: some View {
-        List(selection: $selection) {
+        List(selection: $browser.selection) {
             if let error = podcast?.lastError {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
             }
-            ForEach(episodes ?? []) { episode in
+            ForEach(browser.episodes ?? []) { episode in
                 let isCurrent = player.episode?.id == episode.id
                 EpisodeRow(
-                    episode: episode, showsPodcast: podcast == nil,
+                    episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
                     isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying
                 ) {
-                    if isCurrent { player.togglePlayPause() } else { player.play(episode) }
+                    browser.play(episode)
                 }
-                .onAppear {
-                    if episode.id == episodes?.last?.id, episodes?.count == limit { limit += Self.pageSize }
-                }
+                .onAppear { browser.loadMoreIfNeeded(after: episode) }
             }
+            .onMove(perform: moveAction)
         }
         .contextMenu(forSelectionType: Int64.self) { ids in
-            if let episode = episode(ids) {
-                Button("Play") { player.play(episode) }
-                Button(episode.isPlayed ? "Mark as Unplayed" : "Mark as Played") {
-                    model.setPlayed(!episode.isPlayed, episode)
-                }
-            }
+            if !ids.isEmpty { EpisodeActions(browser: browser, episodes: browser.episodes(ids)) }
         } primaryAction: { ids in
-            if let episode = episode(ids) { player.play(episode) }
+            if let episode = browser.episodes(ids).first { browser.play(episode) }
         }
+        .onDeleteCommand(perform: deleteAction)
         .overlay {
-            if episodes?.isEmpty == true, podcast?.lastError == nil {
-                ContentUnavailableView("No Episodes", systemImage: "waveform")
-            }
+            if browser.episodes?.isEmpty == true, podcast?.lastError == nil { emptyMessage }
         }
-        .task(id: limit) {
-            do {
-                for try await episodes in model.library.observeEpisodes(podcastID: podcast?.id, limit: limit) {
-                    self.episodes = episodes
-                }
-            } catch {
-                model.errorMessage = error.localizedDescription
-            }
-        }
+        .task(id: browser.query) { await browser.observeEpisodes() }
     }
 
-    private func episode(_ ids: Set<Int64>) -> EpisodeSummary? {
-        episodes?.first { ids.contains($0.id) }
+    private var moveAction: ((IndexSet, Int) -> Void)? {
+        guard browser.filter == .queue, !browser.isQueueLocked else { return nil }
+        return { browser.moveInQueue(from: $0, to: $1) }
+    }
+
+    private var deleteAction: (() -> Void)? {
+        guard browser.removeTitle != nil else { return nil }
+        return { browser.remove(browser.selected) }
+    }
+
+    @ViewBuilder private var emptyMessage: some View {
+        switch browser.filter {
+        case .inbox:
+            ContentUnavailableView(
+                "Inbox Is Empty", systemImage: "tray",
+                description: Text("New episodes of your podcasts appear here."))
+        case .queue:
+            ContentUnavailableView(
+                "Queue Is Empty", systemImage: "list.number",
+                description: Text("Add episodes to hear them one after another."))
+        case .all, .podcast:
+            ContentUnavailableView("No Episodes", systemImage: "waveform")
+        }
     }
 }
 
 private struct EpisodeRow: View {
     let episode: EpisodeSummary
     let showsPodcast: Bool
+    let showsQueued: Bool
     let isCurrent: Bool
     let isPlaying: Bool
     let togglePlay: () -> Void
@@ -84,7 +86,14 @@ private struct EpisodeRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
-            status.font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if showsQueued, episode.isQueued {
+                    Image(systemName: "list.number").help("In the queue").accessibilityLabel("In the queue")
+                }
+                status
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
             Button(
                 isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.circle.fill" : "play.circle",
                 action: togglePlay
@@ -102,7 +111,8 @@ private struct EpisodeRow: View {
             Label("Played", systemImage: "checkmark").labelStyle(.iconOnly)
         } else if let duration = episode.duration {
             let remaining = Duration.seconds(max(0, duration - episode.position))
-            let units: Set<Duration.UnitsFormatStyle.Unit> = remaining < .seconds(60) ? [.seconds] : [.hours, .minutes]
+            let units: Set<Duration.UnitsFormatStyle.Unit> =
+                remaining < .seconds(60) ? [.seconds] : [.hours, .minutes]
             let text = remaining.formatted(.units(allowed: units, width: .narrow))
             Text(episode.position > 0 ? "\(text) left" : text).monospacedDigit()
         }

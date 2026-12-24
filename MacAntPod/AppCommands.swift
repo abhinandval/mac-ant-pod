@@ -1,0 +1,71 @@
+import PodcastCore
+import SwiftUI
+
+struct AppCommands: Commands {
+    @Bindable var model: AppModel
+
+    private var player: Player { model.player }
+    private var browser: EpisodeBrowser { model.browser }
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Add Podcast…", systemImage: "plus") { model.isAddingPodcast = true }
+                .keyboardShortcut("n")
+            Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
+                .keyboardShortcut("r")
+                .disabled(model.isRefreshing || model.podcasts.isEmpty)
+        }
+        CommandGroup(before: .sidebar) {
+            Button("Inbox") { browser.filter = .inbox }.keyboardShortcut("1")
+            Button("Queue") { browser.filter = .queue }.keyboardShortcut("2")
+            Button("All Episodes") { browser.filter = .all }.keyboardShortcut("3")
+            Divider()
+        }
+        CommandMenu("Episode") {
+            EpisodeActions(browser: browser, episodes: browser.selected, showsShortcuts: true)
+                // While the sheet is open, these keys belong to its text field.
+                .disabled(browser.selection.isEmpty || model.isAddingPodcast)
+        }
+        CommandMenu("Playback") {
+            Group {
+                Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
+                    .keyboardShortcut(.space, modifiers: [])
+                Button("Skip Forward") { player.skip(Player.forwardInterval) }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command, .shift])
+                Button("Skip Back") { player.skip(-Player.backInterval) }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command, .shift])
+            }
+            .disabled(player.episode == nil || model.isAddingPodcast)
+            Divider()
+            SpeedPicker(player: player)
+        }
+    }
+}
+
+/// The actions on episodes, shared by the Episode menu and the list's context menu.
+struct EpisodeActions: View {
+    let browser: EpisodeBrowser
+    let episodes: [EpisodeSummary]
+    var showsShortcuts = false
+
+    var body: some View {
+        Button("Play") { if let episode = episodes.first { browser.play(episode) } }
+            .disabled(episodes.count != 1)
+        Button("Play Next") { browser.playNext(episodes) }
+            .keyboardShortcut(shortcut(.return, [.command, .shift]))
+        Button("Add to Queue") { browser.addToQueue(episodes) }
+            .keyboardShortcut(shortcut(.return, .command))
+        Divider()
+        if let title = browser.removeTitle {
+            Button(title) { browser.remove(episodes) }
+                .keyboardShortcut(shortcut(.delete, .command))
+        }
+        let allPlayed = episodes.allSatisfy(\.isPlayed)
+        Button(allPlayed ? "Mark as Unplayed" : "Mark as Played") { browser.setPlayed(!allPlayed, episodes) }
+            .keyboardShortcut(shortcut("u", [.command, .shift]))
+    }
+
+    private func shortcut(_ key: KeyEquivalent, _ modifiers: EventModifiers) -> KeyboardShortcut? {
+        showsShortcuts ? KeyboardShortcut(key, modifiers: modifiers) : nil
+    }
+}

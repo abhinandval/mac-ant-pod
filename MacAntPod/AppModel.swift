@@ -1,21 +1,17 @@
 import Observation
 import PodcastCore
 
-/// What the window shows, and the actions it can take on the library.
+/// The app's shared state, and the actions on subscriptions.
 @Observable
 final class AppModel {
-    enum Selection: Hashable {
-        case allEpisodes
-        case podcast(Int64)
-    }
-
-    let library: Library
     let player: Player
+    let browser: EpisodeBrowser
+    @ObservationIgnored private let library: Library
     @ObservationIgnored private let feeds: FeedService
 
     private(set) var podcasts: [Podcast] = []
+    private(set) var counts = TriageCounts()
     private(set) var isRefreshing = false
-    var selection: Selection? = .allEpisodes
     var isAddingPodcast = false
     var errorMessage: String?
 
@@ -23,26 +19,27 @@ final class AppModel {
         self.library = library
         feeds = FeedService(library: library)
         player = Player(library: library)
+        browser = EpisodeBrowser(library: library, player: player)
     }
 
     var selectedPodcast: Podcast? {
-        guard case .podcast(let id) = selection else { return nil }
+        guard case .podcast(let id) = browser.filter else { return nil }
         return podcasts.first { $0.id == id }
     }
 
     func observePodcasts() async {
-        do {
-            for try await podcasts in library.observePodcasts() { self.podcasts = podcasts }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+        await perform { for try await podcasts in library.observePodcasts() { self.podcasts = podcasts } }
+    }
+
+    func observeCounts() async {
+        await perform { for try await counts in library.observeTriageCounts() { self.counts = counts } }
     }
 
     func addPodcast(_ address: String) async throws {
         do {
-            selection = .podcast(try await feeds.subscribe(to: address))
+            browser.filter = .podcast(try await feeds.subscribe(to: address))
         } catch FeedError.alreadySubscribed(let id) {
-            selection = .podcast(id)
+            browser.filter = .podcast(id)
         }
     }
 
@@ -51,7 +48,7 @@ final class AppModel {
             await perform {
                 if player.episode?.podcastId == podcast.id { player.stop() }
                 try await library.unsubscribe(podcastID: podcast.id)
-                if selection == .podcast(podcast.id) { selection = .allEpisodes }
+                if browser.filter == .podcast(podcast.id) { browser.filter = .inbox }
             }
         }
     }
@@ -66,14 +63,6 @@ final class AppModel {
         Task {
             await perform { try await feeds.refreshAll() }
             isRefreshing = false
-        }
-    }
-
-    func setPlayed(_ isPlayed: Bool, _ episode: EpisodeSummary) {
-        // Otherwise the player's next position save would undo the change.
-        if player.episode?.id == episode.id { player.stop() }
-        do { try library.setPlayed(isPlayed, episodeID: episode.id) } catch {
-            errorMessage = error.localizedDescription
         }
     }
 

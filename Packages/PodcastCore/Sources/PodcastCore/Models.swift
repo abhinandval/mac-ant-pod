@@ -31,8 +31,25 @@ public struct EpisodeSummary: Codable, Identifiable, Hashable, Sendable, Fetchab
     public var position: Double
     public var lastPlayedAt: Date?
     public var playedAt: Date?
+    /// New and not yet decided on.
+    public var isInInbox: Bool
+    /// Order in the queue, or nil when not queued. Gaps between values are normal.
+    public var queuePosition: Int?
 
     public var isPlayed: Bool { playedAt != nil }
+    public var isQueued: Bool { queuePosition != nil }
+}
+
+/// Which episodes a list shows.
+public enum EpisodeFilter: Hashable, Sendable {
+    case all, inbox, queue
+    case podcast(Int64)
+}
+
+public struct TriageCounts: Codable, Equatable, Sendable, FetchableRecord {
+    public var inbox = 0
+    public var queue = 0
+    public init() {}
 }
 
 /// One entry in the log that a future sync feature will send to a server.

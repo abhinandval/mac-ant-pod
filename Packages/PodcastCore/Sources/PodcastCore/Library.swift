@@ -3,7 +3,7 @@ import GRDB
 
 /// The local podcast library. Every read and write of saved data goes through here.
 public final class Library: Sendable {
-    private let database: any DatabaseWriter
+    let database: any DatabaseWriter
 
     public init(path: String) throws {
         var configuration = Configuration()
@@ -62,15 +62,28 @@ public final class Library: Sendable {
                 t.column("changedAt", .datetime).notNull()
             }
         }
+        migrator.registerMigration("v2 inbox and queue") { db in
+            try db.alter(table: "episode") { t in
+                t.add(column: "isInInbox", .boolean).notNull().defaults(to: false)
+                t.add(column: "queuePosition", .integer)
+            }
+            // Partial, so they hold only the few episodes being triaged.
+            try db.execute(
+                sql: """
+                    CREATE INDEX episode_inbox ON episode (publishedAt) WHERE isInInbox;
+                    CREATE INDEX episode_queue ON episode (queuePosition) WHERE queuePosition IS NOT NULL;
+                    """)
+        }
         return migrator
     }
 
     // MARK: Reading
 
-    private static let episodeQuery = """
+    static let episodeQuery = """
         SELECT episode.id, episode.podcastId, podcast.title AS podcastTitle, podcast.artworkURL,
                episode.title, episode.audioURL, episode.publishedAt, episode.duration,
-               episode.position, episode.lastPlayedAt, episode.playedAt
+               episode.position, episode.lastPlayedAt, episode.playedAt,
+               episode.isInInbox, episode.queuePosition
         FROM episode JOIN podcast ON podcast.id = episode.podcastId
         """
 
@@ -78,20 +91,25 @@ public final class Library: Sendable {
         try Podcast.fetchAll(db, sql: "SELECT * FROM podcast ORDER BY title COLLATE NOCASE, id")
     }
 
-    private static func fetchEpisodes(_ db: Database, podcastID: Int64?, limit: Int) throws -> [EpisodeSummary] {
-        let filter = podcastID == nil ? "" : "WHERE episode.podcastId = :podcast"
+    private static func fetchEpisodes(_ db: Database, _ filter: EpisodeFilter, limit: Int) throws -> [EpisodeSummary] {
+        let newestFirst = "ORDER BY episode.publishedAt DESC, episode.id DESC"
+        let (clause, arguments): (String, StatementArguments) =
+            switch filter {
+            case .all: (newestFirst, [])
+            case .inbox: ("WHERE episode.isInInbox \(newestFirst)", [])
+            case .queue: ("WHERE episode.queuePosition IS NOT NULL ORDER BY episode.queuePosition", [])
+            case .podcast(let id): ("WHERE episode.podcastId = ? \(newestFirst)", [id])
+            }
         return try EpisodeSummary.fetchAll(
-            db,
-            sql: "\(episodeQuery) \(filter) ORDER BY episode.publishedAt DESC, episode.id DESC LIMIT :limit",
-            arguments: podcastID.map { ["podcast": $0, "limit": limit] } ?? ["limit": limit])
+            db, sql: "\(episodeQuery) \(clause) LIMIT ?", arguments: arguments + [limit])
     }
 
     public func podcasts() async throws -> [Podcast] {
         try await database.read { try Self.fetchPodcasts($0) }
     }
 
-    public func episodes(podcastID: Int64? = nil, limit: Int = .max) async throws -> [EpisodeSummary] {
-        try await database.read { try Self.fetchEpisodes($0, podcastID: podcastID, limit: limit) }
+    public func episodes(_ filter: EpisodeFilter = .all, limit: Int = .max) async throws -> [EpisodeSummary] {
+        try await database.read { try Self.fetchEpisodes($0, filter, limit: limit) }
     }
 
     public func episode(id: Int64) throws -> EpisodeSummary? {
@@ -122,9 +140,9 @@ public final class Library: Sendable {
             .removeDuplicates().values(in: database)
     }
 
-    /// Emits the newest episodes, then again after every change to them.
-    public func observeEpisodes(podcastID: Int64?, limit: Int) -> AsyncValueObservation<[EpisodeSummary]> {
-        ValueObservation.tracking { try Self.fetchEpisodes($0, podcastID: podcastID, limit: limit) }
+    /// Emits the first episodes that match, then again after every change to them.
+    public func observeEpisodes(_ filter: EpisodeFilter, limit: Int) -> AsyncValueObservation<[EpisodeSummary]> {
+        ValueObservation.tracking { try Self.fetchEpisodes($0, filter, limit: limit) }
             .removeDuplicates().values(in: database)
     }
 
@@ -198,11 +216,21 @@ public final class Library: Sendable {
         // The podcast may have been unsubscribed while its feed was downloading.
         guard db.changesCount > 0 else { return }
 
+        // Only news goes to the Inbox: never the back catalogue, whether it arrives with the
+        // subscription or a feed publishes it later. Undated episodes count as news once the
+        // podcast has others to compare with.
+        let undatedIsNew = try Bool.fetchOne(
+            db, sql: "SELECT EXISTS (SELECT 1 FROM episode WHERE podcastId = ?)", arguments: [podcastID])
+        let subscribedAt = try Date.fetchOne(
+            db, sql: "SELECT subscribedAt FROM podcast WHERE id = ?", arguments: [podcastID])
+
         // Episodes that left the feed stay in the library, so listening history survives.
         let upsert = try db.makeStatement(
             sql: """
-                INSERT INTO episode (podcastId, identity, title, audioURL, notesHTML, publishedAt, duration)
-                VALUES (:podcast, :identity, :title, :audio, :notes, COALESCE(:published, :now), :duration)
+                INSERT INTO episode
+                    (podcastId, identity, title, audioURL, notesHTML, publishedAt, duration, isInInbox)
+                VALUES (:podcast, :identity, :title, :audio, :notes, COALESCE(:published, :now), :duration,
+                    COALESCE(:published > :subscribed, :undatedIsNew))
                 ON CONFLICT (podcastId, identity) DO UPDATE SET
                     title = excluded.title, audioURL = excluded.audioURL, notesHTML = excluded.notesHTML,
                     publishedAt = COALESCE(:published, publishedAt), duration = COALESCE(excluded.duration, duration)
@@ -212,6 +240,7 @@ public final class Library: Sendable {
                 "podcast": podcastID, "identity": episode.identity, "title": episode.title,
                 "audio": episode.audioURL.absoluteString, "notes": episode.notesHTML,
                 "published": episode.publishedAt, "now": now, "duration": episode.duration,
+                "subscribed": subscribedAt, "undatedIsNew": undatedIsNew,
             ])
         }
     }
@@ -235,17 +264,8 @@ public final class Library: Sendable {
         }
     }
 
-    public func setPlayed(_ isPlayed: Bool, episodeID: Int64, now: Date = .now) throws {
-        try database.write { db in
-            try db.execute(
-                sql: "UPDATE episode SET playedAt = ?, position = 0 WHERE id = ?",
-                arguments: [isPlayed ? now : nil, episodeID])
-            try Self.logPlay(episodeID: episodeID, position: isPlayed ? nil : 0, now: now, in: db)
-        }
-    }
-
     /// A nil `position` means the episode was heard to the end.
-    private static func logPlay(episodeID: Int64, position: Double?, now: Date, in db: Database) throws {
+    static func logPlay(episodeID: Int64, position: Double?, now: Date, in db: Database) throws {
         try db.execute(
             sql: """
                 INSERT INTO change (kind, feedURL, episodeIdentity, position, duration, changedAt)

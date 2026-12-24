@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 import PodcastCore
 
-/// Plays one episode at a time and saves progress.
+/// Plays one episode at a time, saves progress, and moves on through the queue.
 @Observable
 final class Player {
     static let forwardInterval = 30.0
@@ -72,6 +72,9 @@ final class Player {
         // The list's copy can lag behind the latest saved position.
         // If it can't be read again, that copy is still good enough to play.
         let latest = (try? library.episode(id: next.id)) ?? next
+        if !latest.isQueued {
+            do { try library.enqueue([latest.id], at: .after(nil)) } catch { errorMessage = error.localizedDescription }
+        }
         episode = latest
         position = latest.position
         duration = latest.duration
@@ -82,7 +85,6 @@ final class Player {
 
     func resume() {
         guard let episode, !isPlaying else { return }
-        errorMessage = nil
         isPlaying = true
         if engine.currentItem == nil {
             load(episode)
@@ -189,7 +191,11 @@ final class Player {
         episode = nil
         position = 0
         duration = nil
-        do { try library.setPlayed(true, episodeID: finished.id) } catch { errorMessage = error.localizedDescription }
+        do {
+            if let next = try library.finish(episodeID: finished.id) { play(next) }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
         mediaControls.update()
     }
 

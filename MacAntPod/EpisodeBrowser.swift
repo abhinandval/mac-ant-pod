@@ -1,0 +1,183 @@
+import Foundation
+import Observation
+import PodcastCore
+
+/// The episode list on screen: what it shows, what is selected, and what can be done to it.
+@Observable
+final class EpisodeBrowser {
+    private static let pageSize = 200
+
+    /// Identifies what the list loads. A new value means it must load again.
+    struct Query: Hashable {
+        var filter: EpisodeFilter = .inbox
+        var limit = pageSize
+    }
+
+    private(set) var query = Query()
+    /// Nil until the first load finishes.
+    private(set) var episodes: [EpisodeSummary]?
+    var selection: Set<Int64> = []
+    var isQueueLocked = UserDefaults.standard.bool(forKey: "queueLocked") {
+        didSet { UserDefaults.standard.set(isQueueLocked, forKey: "queueLocked") }
+    }
+    var errorMessage: String?
+
+    @ObservationIgnored weak var undoManager: UndoManager?
+    @ObservationIgnored private let library: Library
+    @ObservationIgnored private let player: Player
+
+    init(library: Library, player: Player) {
+        self.library = library
+        self.player = player
+    }
+
+    var filter: EpisodeFilter {
+        get { query.filter }
+        set {
+            guard newValue != filter else { return }
+            query = Query(filter: newValue)
+            episodes = nil
+            selection = []
+        }
+    }
+
+    /// Selected episodes, in list order.
+    var selected: [EpisodeSummary] { episodes(selection) }
+
+    func episodes(_ ids: Set<Int64>) -> [EpisodeSummary] {
+        (episodes ?? []).filter { ids.contains($0.id) }
+    }
+
+    func observeEpisodes() async {
+        await reportingErrors {
+            for try await episodes in library.observeEpisodes(query.filter, limit: query.limit) {
+                self.episodes = episodes
+            }
+        }
+    }
+
+    func loadMoreIfNeeded(after episode: EpisodeSummary) {
+        guard episode.id == episodes?.last?.id, episodes?.count == query.limit else { return }
+        query.limit += Self.pageSize
+    }
+
+    // MARK: Triage
+
+    func play(_ episode: EpisodeSummary) {
+        if player.episode?.id == episode.id {
+            player.togglePlayPause()
+        } else {
+            if filter == .inbox { moveSelection(past: [episode.id]) }
+            player.play(episode)
+        }
+    }
+
+    func playNext(_ episodes: [EpisodeSummary]) { enqueue(episodes, at: .after(player.episode?.id)) }
+
+    func addToQueue(_ episodes: [EpisodeSummary]) { enqueue(episodes, at: .back) }
+
+    private func enqueue(_ episodes: [EpisodeSummary], at place: Library.QueuePlace) {
+        if filter == .inbox { moveSelection(past: episodes.map(\.id)) }
+        reportingErrors { try library.enqueue(episodes.map(\.id), at: place) }
+    }
+
+    /// The action behind the Delete key; nil where a list has nothing to remove from.
+    var removeTitle: String? {
+        switch filter {
+        case .inbox: "Remove from Inbox"
+        case .queue: "Remove from Queue"
+        case .all, .podcast: nil
+        }
+    }
+
+    func remove(_ episodes: [EpisodeSummary]) {
+        let ids = episodes.map(\.id)
+        guard !ids.isEmpty else { return }
+        switch filter {
+        case .inbox:
+            moveSelection(past: ids)
+            setInInbox(false, ids)
+        case .queue:
+            let order = (self.episodes ?? []).map(\.id)
+            moveSelection(past: ids)
+            dequeue(ids, order: order)
+        case .all, .podcast:
+            break
+        }
+    }
+
+    func setPlayed(_ isPlayed: Bool, _ episodes: [EpisodeSummary]) {
+        let ids = episodes.map(\.id)
+        if isPlayed, removeTitle != nil { moveSelection(past: ids) }
+        // Otherwise the player's next position save would undo the change.
+        if let current = player.episode?.id, ids.contains(current) { player.stop() }
+        reportingErrors { try library.setPlayed(isPlayed, ids) }
+    }
+
+    private func setInInbox(_ isInInbox: Bool, _ ids: [Int64]) {
+        reportingErrors {
+            try library.setInInbox(isInInbox, ids)
+            registerUndo("Remove from Inbox") { $0.setInInbox(!isInInbox, ids) }
+        }
+    }
+
+    private func dequeue(_ ids: [Int64], order: [Int64]) {
+        reportingErrors {
+            try library.dequeue(ids)
+            registerUndo("Remove from Queue") { $0.requeue(ids, order: order) }
+        }
+    }
+
+    private func requeue(_ ids: [Int64], order: [Int64]) {
+        reportingErrors {
+            try library.enqueue(ids, at: .back)
+            try library.reorderQueue(order)
+            registerUndo("Remove from Queue") { $0.dequeue(ids, order: order) }
+        }
+    }
+
+    // MARK: Queue order
+
+    func moveInQueue(from source: IndexSet, to destination: Int) {
+        guard var episodes else { return }
+        let old = episodes
+        episodes.move(fromOffsets: source, toOffset: destination)
+        reorderQueue(episodes, from: old, name: "Move")
+    }
+
+    func sortQueue(_ sort: QueueSort) {
+        guard filter == .queue, let episodes else { return }
+        reorderQueue(sort.sorted(episodes), from: episodes, name: "Sort Queue")
+    }
+
+    private func reorderQueue(_ new: [EpisodeSummary], from old: [EpisodeSummary], name: String) {
+        // Show the new order at once, or a dragged row would jump back until the library answers.
+        if filter == .queue { episodes = new }
+        reportingErrors {
+            try library.reorderQueue(new.map(\.id))
+            registerUndo(name) { $0.reorderQueue(old, from: new, name: name) }
+        }
+    }
+
+    // MARK: Helpers
+
+    private func moveSelection(past ids: [Int64]) {
+        // Acting on something else, such as a right-clicked row, leaves the selection alone.
+        guard !selection.isDisjoint(with: ids) else { return }
+        let next = TriageRules.selection(afterRemoving: Set(ids), from: (episodes ?? []).map(\.id))
+        selection = next.map { [$0] } ?? []
+    }
+
+    private func registerUndo(_ name: String, _ action: @escaping @MainActor @Sendable (EpisodeBrowser) -> Void) {
+        undoManager?.registerUndo(withTarget: self) { browser in MainActor.assumeIsolated { action(browser) } }
+        undoManager?.setActionName(name)
+    }
+
+    private func reportingErrors(_ work: () throws -> Void) {
+        do { try work() } catch { errorMessage = error.localizedDescription }
+    }
+
+    private func reportingErrors(_ work: () async throws -> Void) async {
+        do { try await work() } catch { errorMessage = error.localizedDescription }
+    }
+}
