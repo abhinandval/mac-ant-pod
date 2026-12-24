@@ -1,6 +1,6 @@
 # PRD: MacAntPod, a native Mac podcast app inspired by AntennaPod
 
-Status: approved 2026-12-24. Milestone 1 is built.
+Status: approved 2026-12-24. Milestones 1 and 2 are built.
 
 ## 1. Problem
 
@@ -28,7 +28,10 @@ Four independent facts per episode: in Inbox or not, queue position, download st
 
 Rules to keep:
 - Marking an episode played by hand does not delete its file.
-- Subscribing to a show does not put its back catalogue in the Inbox.
+- Subscribing to a show does not put its back catalogue in the Inbox, nor do old episodes that a feed adds later.
+- Marking an episode played by hand also takes it out of the Inbox and the Queue.
+- Playing an episode that isn't queued puts it at the front of the Queue.
+- After the last episode in the Queue, playback stops, even if earlier ones remain.
 - "Delete after playing" is off until the user turns it on.
 
 ## 4. Version 1 scope
@@ -79,7 +82,7 @@ Rules to keep:
 ## 7. Milestones
 
 1. **Listen:** add a feed, list episodes, stream, resume position, media keys.
-2. **Triage:** Inbox, Queue, played state, keyboard shortcuts, OPML.
+2. **Triage:** Inbox, Queue, played state, keyboard shortcuts, OPML, podcast search, show notes.
 3. **Automate:** downloads, auto-download, cleanup, scheduled refresh, per-podcast settings.
 4. **Polish and release:** mini player, chapters, sleep timer, accessibility, notarized beta.
 
