@@ -63,7 +63,10 @@ final class Player {
 
     // MARK: Controls
 
-    func play(_ next: EpisodeSummary) {
+    /// Plays an episode from `start`, or from where the listener left off.
+    func play(_ next: EpisodeSummary, from start: Double? = nil) {
+        // Seeking comes last: it replaces the resume position, even while the audio loads.
+        defer { if let start { seek(to: start) } }
         if next.id == episode?.id {
             if !isPlaying { resume() }
             return

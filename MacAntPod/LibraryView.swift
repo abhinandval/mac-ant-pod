@@ -5,6 +5,7 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(Player.self) private var player
     @Environment(\.undoManager) private var undoManager
+    @AppStorage("showsNotes") private var showsNotes = false
     @State private var podcastToRemove: Podcast?
 
     var body: some View {
@@ -53,6 +54,9 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle(title)
+            .inspector(isPresented: $showsNotes) {
+                ShowNotesView(browser: browser).inspectorColumnWidth(min: 220, ideal: 300, max: 500)
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if player.episode != nil { PlayerBar() }
             }
@@ -66,6 +70,8 @@ struct LibraryView: View {
                         .help("Check all podcasts for new episodes")
                     Button("Add Podcast", systemImage: "plus") { model.isAddingPodcast = true }
                         .help("Find a podcast or add one by its feed address")
+                    Button("Show Notes", systemImage: "sidebar.trailing") { showsNotes.toggle() }
+                        .help("Show or hide the notes of the selected episode")
                 }
             }
         }

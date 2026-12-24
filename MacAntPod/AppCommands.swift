@@ -27,6 +27,7 @@ struct AppCommands: Commands {
             Button("All Episodes") { browser.filter = .all }.keyboardShortcut("3")
             Divider()
         }
+        InspectorCommands()
         CommandMenu("Episode") {
             EpisodeActions(browser: browser, episodes: browser.selected, showsShortcuts: true)
                 // While the sheet is open, these keys belong to its text field.

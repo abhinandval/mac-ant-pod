@@ -61,6 +61,21 @@ final class EpisodeBrowser {
         query.limit += Self.pageSize
     }
 
+    /// Empty when the episode has no notes, or they couldn't be read.
+    func showNotes(of episode: EpisodeSummary) async -> AttributedString {
+        do {
+            return await Self.render(try await library.notesHTML(episodeID: episode.id) ?? "")
+        } catch {
+            errorMessage = error.localizedDescription
+            return AttributedString()
+        }
+    }
+
+    /// Off the main thread, because some notes run to many pages.
+    @concurrent private nonisolated static func render(_ html: String) async -> AttributedString {
+        ShowNotes.render(html)
+    }
+
     // MARK: Triage
 
     func play(_ episode: EpisodeSummary) {

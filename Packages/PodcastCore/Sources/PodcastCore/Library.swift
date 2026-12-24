@@ -118,6 +118,13 @@ public final class Library: Sendable {
         }
     }
 
+    /// Show notes as the feed sent them; see `ShowNotes` to display them.
+    public func notesHTML(episodeID: Int64) async throws -> String? {
+        try await database.read {
+            try String.fetchOne($0, sql: "SELECT notesHTML FROM episode WHERE id = ?", arguments: [episodeID])
+        }
+    }
+
     /// The unfinished episode heard most recently, offered again at launch.
     public func lastPlayedEpisode() throws -> EpisodeSummary? {
         try database.read {

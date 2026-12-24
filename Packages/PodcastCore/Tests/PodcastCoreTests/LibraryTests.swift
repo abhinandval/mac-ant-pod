@@ -35,11 +35,14 @@ actor FakeServer {
     }
 
     @Test func subscribeStoresPodcastAndEpisodes() async throws {
-        await server.set(url, .init(body: rss(item("A", guid: "a") + item("B", guid: "b"))))
+        await server.set(
+            url, .init(body: rss(item("A", guid: "a", extra: "<description>Hi</description>") + item("B", guid: "b"))))
         let id = try await service.subscribe(to: "example.com/feed")
         #expect(try await library.podcasts().map(\.title) == ["Show"])
         #expect(Set(try await library.episodes(.podcast(id)).map(\.title)) == ["A", "B"])
         #expect(try await library.changes().map(\.kind) == [.subscribe])
+        let first = try #require(try await library.episodes().first { $0.title == "A" })
+        #expect(try await library.notesHTML(episodeID: first.id) == "Hi")
     }
 
     @Test func subscribingTwiceReportsExistingPodcast() async throws {
