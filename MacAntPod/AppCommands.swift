@@ -15,6 +15,12 @@ struct AppCommands: Commands {
                 .keyboardShortcut("r")
                 .disabled(model.isRefreshing || model.podcasts.isEmpty)
         }
+        CommandGroup(replacing: .importExport) {
+            Button("Import Subscriptions…") { model.isChoosingImport = true }
+                .disabled(model.isImporting)
+            Button("Export Subscriptions…") { model.isExporting = true }
+                .disabled(model.podcasts.isEmpty)
+        }
         CommandGroup(before: .sidebar) {
             Button("Inbox") { browser.filter = .inbox }.keyboardShortcut("1")
             Button("Queue") { browser.filter = .queue }.keyboardShortcut("2")

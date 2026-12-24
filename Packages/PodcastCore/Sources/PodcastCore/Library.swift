@@ -176,6 +176,24 @@ public final class Library: Sendable {
         }
     }
 
+    /// Subscribes to feeds that haven't been loaded yet. Returns only those that are new.
+    func addSubscriptions(_ subscriptions: [OPML.Subscription], now: Date = .now) async throws -> [Podcast] {
+        try await database.write { db in
+            try subscriptions.compactMap { subscription in
+                let address = subscription.feedURL.absoluteString
+                try db.execute(
+                    sql: "INSERT OR IGNORE INTO podcast (feedURL, title, subscribedAt) VALUES (?, ?, ?)",
+                    arguments: [address, subscription.title ?? subscription.feedURL.host() ?? address, now])
+                guard db.changesCount > 0 else { return nil }
+                let id = db.lastInsertedRowID
+                try db.execute(
+                    sql: "INSERT INTO change (kind, feedURL, changedAt) VALUES ('subscribe', ?, ?)",
+                    arguments: [address, now])
+                return try Podcast.fetchOne(db, sql: "SELECT * FROM podcast WHERE id = ?", arguments: [id])
+            }
+        }
+    }
+
     public func unsubscribe(podcastID: Int64, now: Date = .now) async throws {
         try await database.write { db in
             try db.execute(

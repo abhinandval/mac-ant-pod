@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import PodcastCore
 
@@ -12,7 +13,11 @@ final class AppModel {
     private(set) var podcasts: [Podcast] = []
     private(set) var counts = TriageCounts()
     private(set) var isRefreshing = false
+    private(set) var isImporting = false
     var isAddingPodcast = false
+    var isChoosingImport = false
+    var isExporting = false
+    var importSummary: String?
     var errorMessage: String?
 
     init(library: Library) {
@@ -64,6 +69,37 @@ final class AppModel {
             await perform { try await feeds.refreshAll() }
             isRefreshing = false
         }
+    }
+
+    func importSubscriptions(from file: Result<URL, any Error>) {
+        guard !isImporting else { return }
+        isImporting = true
+        Task {
+            await perform {
+                let url = try file.get()
+                let hasAccess = url.startAccessingSecurityScopedResource()
+                defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+                let result = try await feeds.importSubscriptions(OPML.read(Data(contentsOf: url)))
+                importSummary = summary(of: result)
+            }
+            isImporting = false
+        }
+    }
+
+    private func summary(of result: ImportResult) -> String {
+        var parts = [String(localized: "Podcasts added: \(result.added).")]
+        if result.alreadySubscribed > 0 {
+            parts.append(String(localized: "Already in your library: \(result.alreadySubscribed)."))
+        }
+        if result.unreachable > 0 {
+            parts.append(
+                String(
+                    localized: """
+                        Couldn’t be loaded yet: \(result.unreachable). They are marked in the sidebar and will be \
+                        tried again at the next refresh.
+                        """))
+        }
+        return parts.joined(separator: "\n")
     }
 
     private func perform(_ work: () async throws -> Void) async {

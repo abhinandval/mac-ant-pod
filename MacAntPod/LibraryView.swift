@@ -42,9 +42,11 @@ struct LibraryView: View {
                     ContentUnavailableView {
                         Label("No Podcasts", systemImage: "antenna.radiowaves.left.and.right")
                     } description: {
-                        Text("Add a podcast by its feed address to start listening.")
+                        Text("Add a podcast, or import your subscriptions from another app as an OPML file.")
                     } actions: {
                         Button("Add Podcast…") { model.isAddingPodcast = true }
+                        Button("Import Subscriptions…") { model.isChoosingImport = true }
+                            .disabled(model.isImporting)
                     }
                 } else {
                     EpisodeList(podcast: model.selectedPodcast, browser: browser).id(browser.filter)
@@ -71,6 +73,16 @@ struct LibraryView: View {
         .task { await model.observeCounts() }
         .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }
         .sheet(isPresented: $model.isAddingPodcast) { AddPodcastView() }
+        .fileImporter(isPresented: $model.isChoosingImport, allowedContentTypes: [.opml, .xml]) {
+            model.importSubscriptions(from: $0)
+        }
+        .fileExporter(
+            isPresented: $model.isExporting, document: OPMLDocument(podcasts: model.podcasts),
+            contentType: .opml, defaultFilename: "MacAntPod Subscriptions"
+        ) { result in
+            if case .failure(let error) = result { model.errorMessage = error.localizedDescription }
+        }
+        .alert("Import Finished", message: $model.importSummary)
         .confirmationDialog(
             "Unsubscribe from “\(podcastToRemove?.title ?? "")”?",
             isPresented: Binding {

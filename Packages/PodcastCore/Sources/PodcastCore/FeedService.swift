@@ -6,6 +6,13 @@ struct FeedValidators: Equatable, Sendable {
     var lastModified: String?
 }
 
+public struct ImportResult: Equatable, Sendable {
+    public var added: Int
+    public var alreadySubscribed: Int
+    /// How many of `added` couldn't be loaded yet.
+    public var unreachable: Int
+}
+
 /// Downloads feeds and stores them in the library.
 public struct FeedService: Sendable {
     public typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
@@ -58,7 +65,22 @@ public struct FeedService: Sendable {
 
     /// Refreshes every podcast. A failure is stored on its podcast and never stops the others.
     public func refreshAll() async throws {
-        var waiting = try await library.podcasts()[...]
+        try await refresh(try await library.podcasts())
+    }
+
+    /// Subscribes to every feed in the list. Feeds that can't be reached are kept, show their
+    /// error, and are tried again at the next refresh.
+    public func importSubscriptions(_ subscriptions: [OPML.Subscription]) async throws -> ImportResult {
+        let added = try await library.addSubscriptions(subscriptions)
+        try await refresh(added)
+        let ids = Set(added.map(\.id))
+        let failed = try await library.podcasts().filter { ids.contains($0.id) && $0.lastError != nil }
+        return ImportResult(
+            added: added.count, alreadySubscribed: subscriptions.count - added.count, unreachable: failed.count)
+    }
+
+    private func refresh(_ podcasts: [Podcast]) async throws {
+        var waiting = podcasts[...]
         try await withThrowingTaskGroup(of: Void.self) { group in
             for podcast in waiting.prefix(Self.maxConcurrentRefreshes) {
                 group.addTask { try await refresh(podcast) }

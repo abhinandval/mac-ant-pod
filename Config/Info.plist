@@ -3,4 +3,12 @@
 <plist version="1.0"><dict>
 	<!-- Podcast feeds, artwork and audio live on arbitrary servers, many still without HTTPS. -->
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+	<key>UTImportedTypeDeclarations</key><array><dict>
+		<key>UTTypeIdentifier</key><string>org.opml.opml</string>
+		<key>UTTypeDescription</key><string>OPML Subscription List</string>
+		<key>UTTypeConformsTo</key><array><string>public.xml</string></array>
+		<key>UTTypeTagSpecification</key><dict>
+			<key>public.filename-extension</key><array><string>opml</string></array>
+		</dict>
+	</dict></array>
 </dict></plist>
