@@ -1,10 +1,8 @@
 import AVFoundation
-import AppKit
-import MediaPlayer
 import Observation
 import PodcastCore
 
-/// Plays one episode at a time, saves progress, and answers the system's media controls.
+/// Plays one episode at a time and saves progress.
 @Observable
 final class Player {
     static let forwardInterval = 30.0
@@ -25,12 +23,13 @@ final class Player {
             UserDefaults.standard.set(speed, forKey: "playbackSpeed")
             engine.defaultRate = speed
             if isPlaying, isReady { engine.rate = speed }
-            updateNowPlaying()
+            mediaControls.update()
         }
     }
 
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let engine = AVPlayer()
+    @ObservationIgnored private let mediaControls = MediaControls()
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var endObserver: (any NSObjectProtocol)?
@@ -41,7 +40,6 @@ final class Player {
     @ObservationIgnored private var pendingSeeks = 0
     @ObservationIgnored private var lastSave = ContinuousClock.now
     @ObservationIgnored private var pausedAt: Date?
-    @ObservationIgnored private var artwork: MPMediaItemArtwork?
 
     init(library: Library) {
         self.library = library
@@ -49,7 +47,7 @@ final class Player {
         speed = Self.speeds.contains(saved) ? saved : 1
         engine.defaultRate = speed
         observeEngine()
-        registerRemoteCommands()
+        mediaControls.connect(to: self)
 
         // Offer the last episode again, without touching the network until Play is pressed.
         do {
@@ -95,7 +93,7 @@ final class Player {
             }
             engine.play()
         }
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     func pause() {
@@ -104,7 +102,7 @@ final class Player {
         pausedAt = .now
         engine.pause()
         save(isStopping: true)
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     /// Saves and unloads the current episode.
@@ -114,8 +112,7 @@ final class Player {
         episode = nil
         position = 0
         duration = nil
-        artwork = nil
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     func skip(_ seconds: Double) { seek(to: position + seconds) }
@@ -131,12 +128,12 @@ final class Player {
                 Task { @MainActor in
                     guard let self else { return }
                     self.pendingSeeks -= 1
-                    self.updateNowPlaying()
+                    self.mediaControls.update()
                 }
             }
         }
         if isReady || engine.currentItem == nil { save(isStopping: false) }
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     // MARK: Loading
@@ -159,7 +156,6 @@ final class Player {
             MainActor.assumeIsolated { self?.finish() }
         }
         engine.replaceCurrentItem(with: item)
-        loadArtwork(for: episode)
     }
 
     private func statusChanged(of item: AVPlayerItem) {
@@ -171,7 +167,7 @@ final class Player {
             // `position` includes any skip made while loading.
             if position > 0 { seek(to: position) }
             if isPlaying { engine.play() }
-            updateNowPlaying()
+            mediaControls.update()
         case .failed:
             fail(item.error)
         default:
@@ -183,7 +179,7 @@ final class Player {
         pause()
         unload()
         errorMessage = error?.localizedDescription ?? "This episode couldn’t be played."
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     private func finish() {
@@ -193,9 +189,8 @@ final class Player {
         episode = nil
         position = 0
         duration = nil
-        artwork = nil
         do { try library.setPlayed(true, episodeID: finished.id) } catch { errorMessage = error.localizedDescription }
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     private func unload() {
@@ -227,7 +222,7 @@ final class Player {
     private func engineStateChanged() {
         let status = engine.timeControlStatus
         isBuffering = isPlaying && status == .waitingToPlayAtSpecifiedRate
-        updateNowPlaying()
+        mediaControls.update()
     }
 
     private func tick(_ seconds: Double) {
@@ -245,69 +240,6 @@ final class Player {
                 episodeID: episode.id, position: position, duration: duration, isStopping: isStopping)
         } catch {
             errorMessage = "Your place couldn’t be saved: \(error.localizedDescription)"
-        }
-    }
-
-    // MARK: System media controls
-
-    private func registerRemoteCommands() {
-        let center = MPRemoteCommandCenter.shared()
-        center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.forwardInterval)]
-        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.backInterval)]
-        handle(center.playCommand) { player, _ in player.resume() }
-        handle(center.pauseCommand) { player, _ in player.pause() }
-        handle(center.togglePlayPauseCommand) { player, _ in player.togglePlayPause() }
-        handle(center.skipForwardCommand) { player, _ in player.skip(Self.forwardInterval) }
-        handle(center.skipBackwardCommand) { player, _ in player.skip(-Self.backInterval) }
-        // Keyboards have next/previous keys but no skip keys.
-        handle(center.nextTrackCommand) { player, _ in player.skip(Self.forwardInterval) }
-        handle(center.previousTrackCommand) { player, _ in player.skip(-Self.backInterval) }
-        handle(center.changePlaybackPositionCommand) { player, time in
-            if let time { player.seek(to: time) }
-        }
-    }
-
-    private func handle(_ command: MPRemoteCommand, _ action: @escaping @MainActor (Player, Double?) -> Void) {
-        command.addTarget { @Sendable [weak self] event in
-            let time = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime
-            Task { @MainActor in
-                if let self, self.episode != nil { action(self, time) }
-            }
-            return .success
-        }
-    }
-
-    private func updateNowPlaying() {
-        let center = MPNowPlayingInfoCenter.default()
-        guard let episode else {
-            center.nowPlayingInfo = nil
-            center.playbackState = .stopped
-            return
-        }
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: episode.title,
-            MPMediaItemPropertyArtist: episode.podcastTitle,
-            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: speed,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying && !isBuffering ? speed : 0,
-        ]
-        info[MPMediaItemPropertyPlaybackDuration] = duration
-        info[MPMediaItemPropertyArtwork] = artwork
-        center.nowPlayingInfo = info
-        center.playbackState = isPlaying ? .playing : .paused
-    }
-
-    private func loadArtwork(for episode: EpisodeSummary) {
-        guard let url = episode.artworkURL else { return }
-        Task {
-            guard let image = await ArtworkLoader.shared.image(for: url, pixels: 600),
-                self.episode?.id == episode.id
-            else { return }
-            let size = CGSize(width: image.width, height: image.height)
-            // The system calls this from its own thread.
-            artwork = MPMediaItemArtwork(boundsSize: size) { @Sendable _ in NSImage(cgImage: image, size: size) }
-            updateNowPlaying()
         }
     }
 }
