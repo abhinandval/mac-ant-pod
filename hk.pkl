@@ -1,0 +1,40 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+// Shared by `hk check`, `hk fix` and the pre-commit hook.
+steps {
+  ["swift-format"] {
+    glob = "**/*.swift"
+    local lint = "swift format lint --strict --parallel --configuration .swift-format {{files}}"
+    check = lint
+    // Formatting can't repair problems such as a force unwrap, so lint again afterwards.
+    fix = "swift format format --in-place --parallel --configuration .swift-format {{files}} && \(lint)"
+  }
+  // PodcastCore holds no interface code, so it stays quick to test.
+  ["core-has-no-ui"] {
+    glob = "Packages/PodcastCore/Sources/**/*.swift"
+    check = "! grep -nE '^(@preconcurrency )?import (SwiftUI|AppKit|UIKit)' {{files}}"
+  }
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["final-newline"] = Builtins.newlines
+  ["merge-conflict"] = Builtins.check_merge_conflict
+  ["large-files"] = Builtins.check_added_large_files
+  ["mise"] = Builtins.mise
+  ["actionlint"] = Builtins.actionlint
+  ["betterleaks"] = Builtins.betterleaks
+}
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+  ["pre-push"] {
+    steps {
+      // Reads every pushed commit, so a secret that a later commit removed is still caught.
+      ["betterleaks-commits"] = (Builtins.betterleaks) { scan = "commits" }
+      ["test"] { check = "mise run test" }
+    }
+  }
+}

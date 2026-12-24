@@ -1,0 +1,75 @@
+# Older releases can no longer reach the server that verifies tool signatures.
+min_version = "2026.12.16"
+
+[settings]
+lockfile = true
+
+[tools]
+actionlint = "1.7.12"
+betterleaks = "2.0.3"
+hk = "2.18.0"
+shellcheck = "0.12.0"
+
+[env]
+# Build output of `mise run build`, kept apart from Xcode's own.
+DERIVED_DATA = "{{config_root}}/build"
+
+[hooks]
+# Runs at the end of `mise install`, so a fresh clone gets its Git hooks without another step.
+postinstall = '''
+if [ -z "$CI" ] && git rev-parse --git-dir >/dev/null 2>&1; then hk install --mise; fi
+'''
+
+[tasks.check]
+description = "Run everything a pull request must pass"
+depends = ["lint", "test", "build"]
+
+[tasks.lint]
+description = "Check formatting, code rules, workflows and leaked secrets in all files"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Format code and fix what can be fixed automatically"
+run = "hk fix --all"
+
+[tasks.lint-commits]
+description = "Check the messages of all commits since origin/main, and scan them for secrets"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+base="${BASE:-origin/main}" head="${HEAD:-HEAD}"
+message="$(mktemp)"
+trap 'rm -f "$message"' EXIT
+failed=0
+commits="$(git rev-list --no-merges --reverse "$base..$head")"
+for commit in $commits; do
+  git log -1 --format=%B "$commit" >"$message"
+  if ! error="$(hk util check-conventional-commit "$message" 2>&1)"; then
+    git log -1 --format='%h %s' "$commit"
+    echo "  $error"
+    failed=1
+  fi
+done
+hk run pre-push --step betterleaks-commits --from-ref "$base" --to-ref "$head"
+exit "$failed"
+'''
+
+[tasks.test]
+description = "Test PodcastCore"
+run = "swift test --package-path Packages/PodcastCore --quiet"
+
+[tasks.build]
+description = "Build the app"
+run = '''
+xcodebuild -project MacAntPod.xcodeproj -scheme MacAntPod -derivedDataPath "$DERIVED_DATA" \
+  -destination 'platform=macOS,arch=arm64' -quiet build
+'''
+
+[tasks.start]
+description = "Build the app and open it"
+depends = ["build"]
+run = 'open "$DERIVED_DATA/Build/Products/Debug/MacAntPod.app"'
+
+[tasks.xcode]
+description = "Open the project in Xcode"
+run = "open MacAntPod.xcodeproj"
