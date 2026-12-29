@@ -28,6 +28,7 @@ struct EpisodeRow: View {
     let isCurrent: Bool
     let isPlaying: Bool
     let togglePlay: () -> Void
+    let unfavorite: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -49,6 +50,14 @@ struct EpisodeRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenDescription)
             Spacer(minLength: 0)
+            if episode.isFavorite {
+                Button("Remove from Favorites", systemImage: "star.fill", action: unfavorite)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .font(.subheadline)
+                    .foregroundStyle(.yellow)
+                    .help("Remove from Favorites")
+            }
             status
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -127,6 +136,7 @@ struct EpisodeRow: View {
             parts.append(String(localized: "Unplayed"))
         }
         if !episode.isPlayed, let remaining { parts.append(remaining) }
+        if episode.isFavorite { parts.append(String(localized: "Favorite")) }
         if showsQueued, episode.isQueued { parts.append(String(localized: "In the queue")) }
         if showsPodcast { parts.append(episode.podcastTitle) }
         parts.append(episode.publishedAt.formatted(date: .long, time: .omitted))

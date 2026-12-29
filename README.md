@@ -3,7 +3,7 @@
 A native podcast app for macOS 26 and later, inspired by AntennaPod's workflow. No account, ads or tracking.
 It is an independent project, not affiliated with AntennaPod.
 
-Early development: you can find podcasts or import them as OPML, sort new episodes from the Inbox into a queue, and stream them. Downloads come next. See [the PRD](docs/PRD.md) for what comes next.
+Early development: you can find podcasts or import them as OPML, sort new episodes from the Inbox into a queue, stream them, and keep favorites. Downloads come next. See [the PRD](docs/PRD.md) for what comes next.
 
 ## Build
 
@@ -24,11 +24,12 @@ Or open `MacAntPod.xcodeproj` in Xcode and run the `MacAntPod` scheme.
 
 | Keys | Action |
 | --- | --- |
-| ⌘1, ⌘2, ⌘3 | Inbox, Queue, All Episodes |
+| ⌘1 to ⌘4 | Inbox, Queue, All Episodes, Favorites |
 | ⌘Return | Add to Queue |
 | ⇧⌘Return | Play Next |
-| Delete | Remove from Inbox or Queue (⌘Z to undo) |
+| Delete | Remove from the Inbox, Queue or Favorites (⌘Z to undo) |
 | ⇧⌘U | Mark as Played or Unplayed |
+| ⇧⌘F | Add to or remove from Favorites |
 | Return, Space | Play the selected episode, play or pause |
 | ⇧⌘←, ⇧⌘→ | Skip back 15 seconds, forward 30 |
 | ⌘N, ⌘R | Add Podcast, Refresh All |

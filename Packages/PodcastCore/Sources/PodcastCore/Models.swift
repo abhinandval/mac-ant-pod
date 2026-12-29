@@ -35,14 +35,17 @@ public struct EpisodeSummary: Codable, Identifiable, Hashable, Sendable, Fetchab
     public var isInInbox: Bool
     /// Order in the queue, or nil when not queued. Gaps between values are normal.
     public var queuePosition: Int?
+    /// When the listener starred the episode, or nil when it isn't a favorite.
+    public var favoritedAt: Date?
 
     public var isPlayed: Bool { playedAt != nil }
     public var isQueued: Bool { queuePosition != nil }
+    public var isFavorite: Bool { favoritedAt != nil }
 }
 
 /// Which episodes a list shows.
 public enum EpisodeFilter: Hashable, Sendable {
-    case all, inbox, queue
+    case all, inbox, queue, favorites
     case podcast(Int64)
 }
 

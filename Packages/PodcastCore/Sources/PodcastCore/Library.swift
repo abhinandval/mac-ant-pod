@@ -74,6 +74,11 @@ public final class Library: Sendable {
                     CREATE INDEX episode_queue ON episode (queuePosition) WHERE queuePosition IS NOT NULL;
                     """)
         }
+        migrator.registerMigration("v3 favorites") { db in
+            try db.alter(table: "episode") { t in t.add(column: "favoritedAt", .datetime) }
+            try db.execute(
+                sql: "CREATE INDEX episode_favorites ON episode (favoritedAt) WHERE favoritedAt IS NOT NULL")
+        }
         return migrator
     }
 
@@ -83,7 +88,7 @@ public final class Library: Sendable {
         SELECT episode.id, episode.podcastId, podcast.title AS podcastTitle, podcast.artworkURL,
                episode.title, episode.audioURL, episode.publishedAt, episode.duration,
                episode.position, episode.lastPlayedAt, episode.playedAt,
-               episode.isInInbox, episode.queuePosition
+               episode.isInInbox, episode.queuePosition, episode.favoritedAt
         FROM episode JOIN podcast ON podcast.id = episode.podcastId
         """
 
@@ -98,6 +103,8 @@ public final class Library: Sendable {
             case .all: (newestFirst, [])
             case .inbox: ("WHERE episode.isInInbox \(newestFirst)", [])
             case .queue: ("WHERE episode.queuePosition IS NOT NULL ORDER BY episode.queuePosition", [])
+            case .favorites:
+                ("WHERE episode.favoritedAt IS NOT NULL ORDER BY episode.favoritedAt DESC, episode.id DESC", [])
             case .podcast(let id): ("WHERE episode.podcastId = ? \(newestFirst)", [id])
             }
         return try EpisodeSummary.fetchAll(

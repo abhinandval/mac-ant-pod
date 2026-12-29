@@ -25,6 +25,7 @@ struct AppCommands: Commands {
             Button("Inbox") { browser.filter = .inbox }.keyboardShortcut("1")
             Button("Queue") { browser.filter = .queue }.keyboardShortcut("2")
             Button("All Episodes") { browser.filter = .all }.keyboardShortcut("3")
+            Button("Favorites") { browser.filter = .favorites }.keyboardShortcut("4")
             Divider()
         }
         InspectorCommands()
@@ -70,6 +71,9 @@ struct EpisodeActions: View {
         let allPlayed = episodes.allSatisfy(\.isPlayed)
         Button(allPlayed ? "Mark as Unplayed" : "Mark as Played") { browser.setPlayed(!allPlayed, episodes) }
             .keyboardShortcut(shortcut("u", [.command, .shift]))
+        let allFavorite = episodes.allSatisfy(\.isFavorite)
+        Button(allFavorite ? "Remove from Favorites" : "Favorite") { browser.setFavorite(!allFavorite, episodes) }
+            .keyboardShortcut(shortcut("f", [.command, .shift]))
     }
 
     private func shortcut(_ key: KeyEquivalent, _ modifiers: EventModifiers) -> KeyboardShortcut? {

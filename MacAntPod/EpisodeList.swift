@@ -20,6 +20,8 @@ struct EpisodeList: View {
                     density: density, isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying
                 ) {
                     browser.play(episode)
+                } unfavorite: {
+                    browser.setFavorite(false, [episode])
                 }
                 .onAppear { browser.loadMoreIfNeeded(after: episode) }
             }
@@ -62,6 +64,10 @@ struct EpisodeList: View {
             ContentUnavailableView(
                 "Queue Is Empty", systemImage: "list.number",
                 description: Text("Add episodes to hear them one after another."))
+        case .favorites:
+            ContentUnavailableView(
+                "No Favorites", systemImage: "star",
+                description: Text("Star episodes you want to keep. Favorites are never cleaned up."))
         case .all, .podcast:
             ContentUnavailableView("No Episodes", systemImage: "waveform")
         }

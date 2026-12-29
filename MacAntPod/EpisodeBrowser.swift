@@ -101,6 +101,7 @@ final class EpisodeBrowser {
         switch filter {
         case .inbox: "Remove from Inbox"
         case .queue: "Remove from Queue"
+        case .favorites: "Remove from Favorites"
         case .all, .podcast: nil
         }
     }
@@ -116,6 +117,8 @@ final class EpisodeBrowser {
             let order = (self.episodes ?? []).map(\.id)
             moveSelection(past: ids)
             dequeue(ids, order: order)
+        case .favorites:
+            setFavorite(false, episodes)
         case .all, .podcast:
             break
         }
@@ -127,6 +130,27 @@ final class EpisodeBrowser {
         // Otherwise the player's next position save would undo the change.
         if let current = player.episode?.id, ids.contains(current) { player.stop() }
         reportingErrors { try library.setPlayed(isPlayed, ids) }
+    }
+
+    func setFavorite(_ isFavorite: Bool, _ episodes: [EpisodeSummary]) {
+        let ids = episodes.map(\.id)
+        if !isFavorite, filter == .favorites { moveSelection(past: ids) }
+        setFavorite(
+            isFavorite, ids, undoingTo: Dictionary(uniqueKeysWithValues: episodes.map { ($0.id, $0.favoritedAt) }))
+    }
+
+    /// `before` holds each episode's star as it was, so undo also restores the order of Favorites.
+    private func setFavorite(_ isFavorite: Bool, _ ids: [Int64], undoingTo before: [Int64: Date?]) {
+        let name = isFavorite ? "Favorite" : "Remove from Favorites"
+        reportingErrors {
+            try library.setFavorite(isFavorite, ids)
+            registerUndo(name) { browser in
+                browser.reportingErrors {
+                    try browser.library.restoreFavorites(before)
+                    browser.registerUndo(name) { $0.setFavorite(isFavorite, ids, undoingTo: before) }
+                }
+            }
+        }
     }
 
     private func setInInbox(_ isInInbox: Bool, _ ids: [Int64]) {
