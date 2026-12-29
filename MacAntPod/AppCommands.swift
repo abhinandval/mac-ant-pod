@@ -85,6 +85,7 @@ struct EpisodeActions: View {
     var isInMenuBar = false
     /// Leaves ⌘⌫ to the text field that has focus, where it deletes to the start of the line.
     var leavesEditingKeys = false
+    @AppStorage("showsNotes") private var showsNotes = false
 
     var body: some View {
         command("Play", isAvailable: episodes.count == 1) {
@@ -112,6 +113,12 @@ struct EpisodeActions: View {
         let allFavorite = episodes.allSatisfy(\.isFavorite)
         Button(allFavorite ? "Remove from Favorites" : "Favorite") { browser.setFavorite(!allFavorite, episodes) }
             .keyboardShortcut(shortcut("f", [.command, .shift]))
+        Divider()
+        command("Show Notes", isAvailable: episodes.count == 1) {
+            // The notes follow the selection, and a right-clicked row may not be selected.
+            browser.selection = Set(episodes.map(\.id))
+            showsNotes = true
+        }
     }
 
     @ViewBuilder private func command(
