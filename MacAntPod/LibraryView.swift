@@ -80,6 +80,13 @@ struct LibraryView: View {
                 }
             }
         }
+        // A menu shortcut on a bare Space never fires on macOS, so the window handles it. A focused
+        // text field gets the key first, so typing a space still works.
+        .onKeyPress(.space) {
+            guard player.episode != nil else { return .ignored }
+            player.togglePlayPause()
+            return .handled
+        }
         .task { await model.observePodcasts() }
         .task { await model.observeCounts() }
         .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }

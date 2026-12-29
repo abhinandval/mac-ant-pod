@@ -54,8 +54,8 @@ struct AppCommands: Commands {
         }
         CommandMenu("Playback") {
             Group {
+                // Space is handled by the window; see LibraryView.
                 Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
-                    .keyboardShortcut(.space, modifiers: [])
                 // In the search field, these keys select text instead.
                 Button("Skip Forward") { player.skip(Player.forwardInterval) }
                     .keyboardShortcut(
