@@ -14,8 +14,7 @@ function componentSection(title, desc, set, notes = [], o = {}) {
   const legend = Object.entries(defs).filter(([, d]) => d.type === 'VARIANT').map(([k, d]) => `${k}: ${d.variantOptions.join(' · ')}`).join('     ');
   const label = (t) => text(t, 'Subheadline', 'Doc/Muted', { weight: 'Semibold' });
   const holder = (mode) => {
-    const h = box({ name: mode === 'dark' ? 'Instances' : 'Component set', mode, fill: o.bg || 'Background/Window', radius: 12, w: set.width, h: set.height });
-    if (set.fills.length) h.fills = set.fills.map((f) => ({ ...f }));
+    const h = box({ name: mode === 'dark' ? 'Instances' : 'Component set', mode, fill: SET_FILL.get(set.id) || o.bg || 'Background/Window', radius: 12, w: set.width, h: set.height });
     if (mode === 'light') { h.appendChild(set); set.x = 0; set.y = 0; }
     else set.children.forEach((c) => { const i = c.createInstance(); h.appendChild(i); i.x = c.x; i.y = c.y; });
     return h;
@@ -45,26 +44,28 @@ function artImage(size, seed = 0, label = 'PM') {
 }
 
 // ——— Buttons ———
+// Only large buttons are capsules; smaller ones are rounded rectangles.
+const buttonRadius = (h) => (h >= 28 ? h / 2 : h >= 24 ? 6 : 5);
 function buttonSet() {
   const H = { Small: 20, Regular: 24, Large: 28 };
-  const PX = { Small: 8, Regular: 12, Large: 16 };
+  const PX = { Small: 10, Regular: 12, Large: 14 };
   const bg = {
     Bordered: { Default: 'Control/Background', Hover: 'Control/Background hover', Pressed: 'Control/Background pressed' },
     Prominent: { Default: 'Accent', Hover: 'Accent', Pressed: 'Accent pressed' },
     Borderless: { Default: null, Hover: 'Fill/Tertiary', Pressed: 'Fill/Secondary' },
-    Destructive: { Default: 'System/Red', Hover: 'System/Red', Pressed: 'System/Red' },
+    Destructive: { Default: 'Control/Destructive', Hover: 'Control/Destructive', Pressed: 'Control/Destructive' },
   };
-  const fg = { Bordered: 'Label/Primary', Prominent: 'Label/On accent', Borderless: 'Accent', Destructive: 'Label/On accent' };
+  const fg = { Bordered: 'Label/Primary', Prominent: 'Label/On accent', Borderless: 'Label/Secondary', Destructive: 'System/Red' };
   const list = [];
   for (const style of Object.keys(bg)) for (const size of Object.keys(H)) for (const state of STATES) {
     list.push({ props: { Style: style, Size: size, State: state }, build: () => {
       const fillName = bg[style][state] !== undefined ? bg[style][state] : bg[style].Default;
-      return hbox({ component: true, h: H[size], pad: [0, PX[size]], gap: 4, radius: H[size] / 2, fill: fillName, opacity: state === 'Disabled' ? 0.4 : 1, ...(state === 'Focused' ? focusRing() : {}) }, [
-        text(style === 'Destructive' ? 'Unsubscribe' : 'Subscribe', size === 'Small' ? 'Subheadline' : 'Body', fg[style], { weight: style === 'Prominent' || style === 'Destructive' ? 'Medium' : undefined, name: 'Label' }),
+      return hbox({ component: true, h: H[size], pad: [0, PX[size]], gap: 4, radius: buttonRadius(H[size]), fill: fillName, opacity: state === 'Disabled' ? 0.4 : 1, ...(state === 'Focused' ? focusRing() : {}) }, [
+        text(style === 'Destructive' ? 'Unsubscribe' : 'Subscribe', size === 'Small' ? 'Subheadline' : 'Body', fg[style], { name: 'Label' }),
       ]);
     } });
   }
-  return variants('Button', list, { cols: 15, gapX: 16, gapY: 20 });
+  return variants('Button', list, { cols: 5, gapX: 24, gapY: 12 });
 }
 
 function iconButtonSet() {
@@ -73,9 +74,9 @@ function iconButtonSet() {
     list.push({ props: { Style: style, State: state }, build: () => {
       const glass = style === 'Glass';
       const size = glass ? 36 : 28;
-      const f = { Default: glass ? 'Background/Glass' : null, Hover: glass ? 'Background/Glass' : 'Fill/Tertiary', Pressed: glass ? 'Control/Background pressed' : 'Fill/Secondary', Disabled: glass ? 'Background/Glass' : null, On: 'Accent subtle', Focused: glass ? 'Background/Glass' : null }[state];
+      const f = { Default: glass ? 'Background/Glass' : null, Hover: glass ? 'Background/Glass' : 'Fill/Tertiary', Pressed: glass ? 'Control/Background pressed' : 'Fill/Secondary', Disabled: glass ? 'Background/Glass' : null, On: glass ? 'Accent' : 'Accent subtle', Focused: glass ? 'Background/Glass' : null }[state];
       return hbox({ component: true, w: size, h: size, radius: glass ? size / 2 : 6, justify: 'center', fill: f, opacity: state === 'Disabled' ? 0.4 : 1, effects: glass ? [blur(20), shadow(1, 6, 0.12)] : undefined, ...(state === 'Focused' ? focusRing() : {}) }, [
-        icon('sidebar.trailing', 16, state === 'On' ? 'Accent' : glass ? 'Label/Primary' : 'Label/Secondary', 20),
+        icon('sidebar.trailing', 16, state === 'On' ? (glass ? 'Label/On accent' : 'Accent') : glass ? 'Label/Primary' : 'Label/Secondary', 20),
       ]);
     } });
   }
@@ -84,11 +85,7 @@ function iconButtonSet() {
 
 function toolbarGroupSet() {
   const list = ['Default', 'Item disabled'].map((state) => ({ props: { State: state }, build: () =>
-    hbox({ component: true, h: 36, pad: [0, 6], gap: 2, radius: 18, fill: 'Background/Glass', effects: [blur(20), shadow(1, 6, 0.12)] }, [
-      hbox({ w: 32, h: 32, justify: 'center', opacity: state === 'Item disabled' ? 0.35 : 1 }, [icon('arrow.clockwise', 15, 'Label/Primary', 20)]),
-      hbox({ w: 32, h: 32, justify: 'center' }, [icon('plus', 15, 'Label/Primary', 20)]),
-      hbox({ w: 32, h: 32, justify: 'center' }, [icon('sidebar.trailing', 15, 'Label/Primary', 20)]),
-    ]) }));
+    glassGroup([{ sym: 'arrow.clockwise', disabled: state === 'Item disabled' }, { sym: 'plus' }, { sym: 'sidebar.trailing' }], true) }));
   return variants('Toolbar group', list);
 }
 
@@ -97,22 +94,27 @@ function segmentedSet() {
   const list = [];
   for (const state of ['Default', 'Disabled']) for (const sel of [0, 1, 2]) {
     list.push({ props: { Selected: labels[sel], State: state }, build: () =>
-      hbox({ component: true, h: 24, pad: 2, gap: 2, radius: 12, fill: 'Control/Background', opacity: state === 'Disabled' ? 0.4 : 1 },
-        labels.map((l, i) => hbox({ name: l, h: 20, pad: [0, 12], radius: 10, fill: i === sel ? 'Control/Selected segment' : null, effects: i === sel ? [shadow(1, 2, 0.15)] : undefined }, [
-          text(l, 'Body', 'Label/Primary', { weight: i === sel ? 'Medium' : undefined }),
-        ]))) });
+      box({ component: true, w: 276, h: 24, radius: 6, fill: 'Control/Background', opacity: state === 'Disabled' ? 0.4 : 1 },
+        labels.map((l, i) => [hbox({ name: l, w: 92, h: 24, radius: 6, justify: 'center', fill: i === sel ? 'Accent' : null }, [
+          text(l, 'Body', i === sel ? 'Label/On accent' : 'Label/Primary'),
+        ]), { abs: [i * 92, 0] }]).concat([1, 2].filter((i) => i !== sel && i - 1 !== sel).map((i) => [rect(1, 14, 'Label/Tertiary', { name: 'Divider' }), { abs: [i * 92, 5] }]))) });
   }
   return variants('Segmented control', list, { cols: 3 });
 }
 
 function popupSet() {
   const list = [];
-  for (const type of ['Pop-up', 'Pull-down']) for (const state of STATES) {
+  for (const type of ['Pop-up', 'Pull-down', 'Form']) for (const state of STATES) {
     list.push({ props: { Type: type, State: state }, build: () => {
       const f = { Default: 'Control/Background', Hover: 'Control/Background hover', Pressed: 'Control/Background pressed', Disabled: 'Control/Background', Focused: 'Control/Background' }[state];
-      return hbox({ component: true, h: 24, pad: [0, 6, 0, 12], gap: 6, radius: 12, fill: f, opacity: state === 'Disabled' ? 0.4 : 1, ...(state === 'Focused' ? focusRing() : {}) }, [
-        text(type === 'Pop-up' ? 'Back of the queue' : 'Sort', 'Body', 'Label/Primary', { name: 'Label' }),
-        icon(type === 'Pop-up' ? 'chevron.up.chevron.down' : 'chevron.down', 9, 'Label/Secondary', 14),
+      const label = text(type === 'Pull-down' ? 'Sort' : 'Back of the queue', 'Body', 'Label/Primary', { name: 'Label' });
+      const ringed = state === 'Focused' ? focusRing() : {};
+      // In a grouped form the value is plain text beside a round button.
+      if (type === 'Form') return hbox({ component: true, h: 24, gap: 12, pad: [0, 3, 0, 0], opacity: state === 'Disabled' ? 0.4 : 1 }, [
+        label, hbox({ name: 'Button', w: 20, h: 20, radius: 10, justify: 'center', fill: f, ...ringed }, [icon('chevron.up.chevron.down', 10, 'Label/Primary', 14)]),
+      ]);
+      return hbox({ component: true, h: 24, pad: [0, 8, 0, 12], gap: 16, radius: 6, fill: f, opacity: state === 'Disabled' ? 0.4 : 1, ...ringed }, [
+        label, icon(type === 'Pop-up' ? 'chevron.up.chevron.down' : 'chevron.down', type === 'Pop-up' ? 11 : 9, 'Label/Primary', 12),
       ]);
     } });
   }
@@ -124,9 +126,9 @@ function checkboxSet() {
   for (const value of ['Off', 'On', 'Mixed']) for (const state of ['Default', 'Pressed', 'Disabled', 'Focused']) {
     list.push({ props: { Value: value, State: state }, build: () => {
       const on = value !== 'Off';
-      const mark = box({ name: 'Box', w: 14, h: 14, radius: 4, fill: on ? (state === 'Pressed' ? 'Accent pressed' : 'Accent') : state === 'Pressed' ? 'Control/Background pressed' : 'Background/Content', stroke: on ? null : 'Control/Border', dir: 'h', justify: 'center', align: 'center', ...(state === 'Focused' ? focusRing() : {}) },
-        on ? [icon(value === 'On' ? 'checkmark' : 'minus', 9, 'Label/On accent', 12)] : []);
-      return hbox({ component: true, gap: 6, opacity: state === 'Disabled' ? 0.4 : 1 }, [mark, text('Delete after playing', 'Body', 'Label/Primary', { name: 'Label' })]);
+      const mark = box({ name: 'Box', w: 16, h: 16, radius: 5.5, fill: on ? (state === 'Pressed' ? 'Accent pressed' : 'Accent') : state === 'Pressed' ? 'Control/Background pressed' : 'Control/Track', dir: 'h', justify: 'center', align: 'center', ...(state === 'Focused' ? focusRing() : {}) },
+        on ? [icon(value === 'On' ? 'checkmark' : 'minus', 10, 'Label/On accent', 14)] : []);
+      return hbox({ component: true, gap: 5, opacity: state === 'Disabled' ? 0.4 : 1 }, [mark, text('Delete after playing', 'Body', 'Label/Primary', { name: 'Label' })]);
     } });
   }
   return variants('Checkbox', list, { cols: 4 });
@@ -137,22 +139,22 @@ function radioSet() {
   for (const value of ['Off', 'On']) for (const state of ['Default', 'Pressed', 'Disabled', 'Focused']) {
     list.push({ props: { Value: value, State: state }, build: () => {
       const on = value === 'On';
-      const dot = box({ name: 'Radio', w: 14, h: 14, radius: 7, fill: on ? (state === 'Pressed' ? 'Accent pressed' : 'Accent') : 'Background/Content', stroke: on ? null : 'Control/Border', dir: 'h', justify: 'center', align: 'center', ...(state === 'Focused' ? focusRing() : {}) }, on ? [circle(6, 'Label/On accent')] : []);
-      return hbox({ component: true, gap: 6, opacity: state === 'Disabled' ? 0.4 : 1 }, [dot, text('Back of the queue', 'Body', 'Label/Primary', { name: 'Label' })]);
+      const dot = box({ name: 'Radio', w: 16, h: 16, radius: 8, fill: on ? (state === 'Pressed' ? 'Accent pressed' : 'Accent') : state === 'Pressed' ? 'Control/Background pressed' : 'Control/Track', dir: 'h', justify: 'center', align: 'center', ...(state === 'Focused' ? focusRing() : {}) }, on ? [circle(6, 'Label/On accent')] : []);
+      return hbox({ component: true, gap: 5, opacity: state === 'Disabled' ? 0.4 : 1 }, [dot, text('Back of the queue', 'Body', 'Label/Primary', { name: 'Label' })]);
     } });
   }
   return variants('Radio button', list, { cols: 4 });
 }
 
 function switchSet() {
-  const S = { Regular: [38, 22], Small: [30, 17], Mini: [24, 14] };
+  // Track width and height, then the width of the capsule knob, which sits 2 points inside.
+  const S = { Regular: [54, 24, 32], Small: [44, 20, 26], Mini: [36, 16, 21] };
   const list = [];
   for (const size of Object.keys(S)) for (const value of ['Off', 'On']) for (const state of ['Default', 'Disabled', 'Focused']) {
     list.push({ props: { Size: size, Value: value, State: state }, build: () => {
-      const [w, h] = S[size];
-      const knob = h - 4;
+      const [w, h, knob] = S[size];
       return box({ component: true, w, h, radius: h / 2, fill: value === 'On' ? 'Accent' : 'Control/Track', opacity: state === 'Disabled' ? 0.4 : 1, ...(state === 'Focused' ? focusRing() : {}) }, [
-        [box({ name: 'Knob', w: knob, h: knob, radius: knob / 2, fill: 'Control/Knob', effects: [shadow(1, 2, 0.25)] }), { abs: [value === 'On' ? w - knob - 2 : 2, 2] }],
+        [box({ name: 'Knob', w: knob, h: h - 4, radius: (h - 4) / 2, fill: 'Control/Knob', effects: [shadow(1, 3, 0.12)] }), { abs: [value === 'On' ? w - knob - 2 : 2, 2] }],
       ]);
     } });
   }
@@ -162,15 +164,15 @@ function switchSet() {
 function stepperSet() {
   const list = ['Default', 'Disabled', 'Focused'].map((state) => ({ props: { State: state }, build: () =>
     hbox({ component: true, gap: 6, opacity: state === 'Disabled' ? 0.4 : 1 }, [
-      hbox({ name: 'Field', w: 48, h: 22, pad: [0, 6], radius: 6, fill: 'Background/Content', stroke: 'Control/Border', justify: 'end', ...(state === 'Focused' ? focusRing() : {}) }, [text('50', 'Body', 'Label/Primary', { name: 'Value' })]),
-      vbox({ name: 'Stepper', w: 15, h: 22, radius: 5, fill: 'Control/Background', align: 'center', justify: 'center', gap: 0 }, [icon('chevron.up.chevron.down', 8, 'Label/Primary', 12)]),
+      hbox({ name: 'Field', w: 48, h: 24, pad: [0, 7], radius: 6, fill: 'Background/Field', stroke: 'Control/Border', strokeAlign: 'OUTSIDE', ...(state === 'Focused' ? focusRing() : {}) }, [text('50', 'Body', 'Label/Primary', { name: 'Value' })]),
+      vbox({ name: 'Stepper', w: 20, h: 24, radius: 6, fill: 'Control/Track', align: 'center', justify: 'center', gap: 0 }, [icon('chevron.up', 9, 'Label/Primary', 11), rect(14, 1, 'Label/Tertiary', { name: 'Divider' }), icon('chevron.down', 9, 'Label/Primary', 11)]),
     ]) }));
   return variants('Stepper', list);
 }
 
 function textFieldSet() {
   const list = ['Empty', 'Filled', 'Focused', 'Disabled', 'Error'].map((state) => ({ props: { State: state }, build: () => {
-    const field = hbox({ name: 'Field', w: 260, h: 24, pad: [0, 8], radius: 6, fill: 'Background/Content', stroke: state === 'Error' ? 'Status/Error' : 'Control/Border', ...(state === 'Focused' ? focusRing() : {}) }, [
+    const field = hbox({ name: 'Field', w: 260, h: 24, pad: [0, 7], radius: 6, fill: 'Background/Field', stroke: state === 'Error' ? 'Status/Error' : 'Control/Border', strokeAlign: 'OUTSIDE', ...(state === 'Focused' ? focusRing() : {}) }, [
       text(state === 'Empty' || state === 'Disabled' ? 'Feed address' : 'https://feeds.example.com/podcast.xml', 'Body', state === 'Empty' || state === 'Disabled' ? 'Label/Placeholder' : 'Label/Primary', { name: 'Value' }),
     ]);
     return vbox({ component: true, gap: 4, opacity: state === 'Disabled' ? 0.4 : 1 }, [
@@ -179,61 +181,74 @@ function textFieldSet() {
       state === 'Error' ? hbox({ gap: 4 }, [icon('exclamationmark.circle', 10, 'Status/Error', 12), text('That address isn’t a podcast feed.', 'Subheadline', 'Label/Primary')]) : null,
     ]);
   } }));
-  return variants('Text field', list);
+  return variants('Text field', list, { cols: 3 });
 }
 
+function searchField(state, { value = 'planet money', prompt = 'Search Titles', width = 280, component = false } = {}) {
+  const empty = state === 'Empty' || state === 'Focused';
+  return hbox({ component, name: 'Search', w: width, h: 36, pad: [0, 11], gap: 7, radius: 18, fill: 'Background/Glass', stroke: 'Separator', effects: [blur(20), shadow(1, 6, 0.08)], ...(state === 'Focused' ? focusRing() : {}) }, [
+    icon('magnifyingglass', 14, empty ? 'Label/Placeholder' : 'Label/Primary', 15),
+    [text(empty ? prompt : value, 'Body', empty ? 'Label/Placeholder' : 'Label/Primary', { name: 'Value' }), { grow: 1 }],
+    state === 'Filled' ? icon('xmark.circle.fill', 13, 'Label/Secondary', 16) : state === 'Searching' ? spinner(16) : null,
+  ]);
+}
 function searchFieldSet() {
-  const list = ['Empty', 'Focused', 'Filled', 'Searching'].map((state) => ({ props: { State: state }, build: () =>
-    hbox({ component: true, w: 280, h: 28, pad: [0, 8], gap: 6, radius: 14, fill: 'Control/Background', ...(state === 'Focused' ? focusRing() : {}) }, [
-      icon('magnifyingglass', 12, 'Label/Secondary', 16),
-      [text(state === 'Empty' || state === 'Focused' ? 'Podcast name or feed address' : 'planet money', 'Body', state === 'Empty' || state === 'Focused' ? 'Label/Placeholder' : 'Label/Primary', { name: 'Value' }), { grow: 1 }],
-      state === 'Filled' ? icon('xmark.circle.fill', 12, 'Label/Tertiary', 16) : state === 'Searching' ? spinner(14) : null,
-    ]) }));
-  return variants('Search field', list);
+  return variants('Search field', ['Empty', 'Focused', 'Filled', 'Searching'].map((state) => ({ props: { State: state }, build: () => searchField(state, { component: true }) })));
 }
 
 function spinner(d = 16, color = 'Label/Secondary') {
   const f = box({ name: 'Spinner', w: d, h: d });
-  const r = d / 2 - d * 0.12, dot = Math.max(2, d * 0.16);
-  for (let i = 0; i < 8; i++) {
+  const spokes = Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-    const c = circle(dot, color);
-    c.opacity = 0.25 + (i / 8) * 0.75;
-    f.appendChild(c);
-    c.x = d / 2 + r * Math.cos(a) - dot / 2; c.y = d / 2 + r * Math.sin(a) - dot / 2;
-  }
+    const at = (r) => `${(d / 2 + r * Math.cos(a)).toFixed(2)} ${(d / 2 + r * Math.sin(a)).toFixed(2)}`;
+    return `<path d="M${at(d * 0.24)} L${at(d * 0.43)}" stroke="#000" stroke-width="${(d * 0.11).toFixed(2)}" stroke-linecap="round" fill="none"/>`;
+  });
+  const g = figma.createNodeFromSvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${d}" height="${d}" viewBox="0 0 ${d} ${d}">${spokes.join('')}</svg>`);
+  g.fills = [];
+  g.findAll((n) => n.type === 'VECTOR').forEach((v, i) => { v.strokes = fill(color); v.opacity = 0.25 + (i / 8) * 0.75; });
+  f.appendChild(g);
+  g.x = 0; g.y = 0;
   return f;
 }
 
+// Regular is the default; Mini is the player bar's scrubber.
+const SLIDER = { Regular: { track: 6, knob: [20, 16] }, Mini: { track: 4, knob: [16, 12] } };
+function slider(width, value, { size = 'Regular', disabled = false, dragging = false, focused = false, component = false, h } = {}) {
+  const { track, knob: [kw, kh] } = SLIDER[size];
+  const x = Math.round((width - kw) * value);
+  const f = box({ component, name: 'Slider', w: width, h: h || kh, opacity: disabled ? 0.4 : 1 });
+  add(f, [rect(width, track, 'Control/Track', { radius: track / 2, name: 'Track' }), { abs: [0, (kh - track) / 2] }]);
+  add(f, [rect(x + kw / 2, track, 'Accent', { radius: track / 2, name: 'Value' }), { abs: [0, (kh - track) / 2] }]);
+  add(f, [box({ name: 'Knob', w: kw, h: kh, radius: kh / 2, fill: 'Control/Knob', effects: [shadow(1, dragging ? 8 : 5, dragging ? 0.3 : 0.18)], ...(focused ? focusRing() : {}) }), { abs: [x, 0] }]);
+  return f;
+}
 function sliderSet() {
   const list = [];
-  for (const type of ['Continuous', 'Ticks']) for (const state of ['Default', 'Dragging', 'Disabled', 'Focused']) {
+  for (const type of ['Continuous', 'Ticks', 'Mini']) for (const state of ['Default', 'Dragging', 'Disabled', 'Focused']) {
     list.push({ props: { Type: type, State: state }, build: () => {
-      const W = 220, v = 0.4;
-      const f = box({ component: true, w: W, h: type === 'Ticks' ? 30 : 20, opacity: state === 'Disabled' ? 0.4 : 1 });
-      add(f, [rect(W, 4, 'Control/Track', { radius: 2, name: 'Track' }), { abs: [0, 8] }]);
-      add(f, [rect(W * v, 4, 'Accent', { radius: 2, name: 'Value' }), { abs: [0, 8] }]);
-      if (type === 'Ticks') for (let i = 0; i <= 6; i++) add(f, [rect(1, 5, 'Label/Tertiary', { name: 'Tick' }), { abs: [Math.round(9 + (W - 18) * i / 6), 24] }]);
-      const knob = box({ name: 'Knob', w: 20, h: 20, radius: 10, fill: state === 'Dragging' ? 'Control/Knob' : 'Control/Knob', effects: [shadow(state === 'Dragging' ? 2 : 1, state === 'Dragging' ? 6 : 3, 0.3)], stroke: 'Control/Border', ...(state === 'Focused' ? focusRing() : {}) });
-      add(f, [knob, { abs: [W * v - 10, 0] }]);
+      const W = 220;
+      const f = slider(W, 0.4, { size: type === 'Mini' ? 'Mini' : 'Regular', disabled: state === 'Disabled', dragging: state === 'Dragging', focused: state === 'Focused', component: true, h: type === 'Ticks' ? 18 : undefined });
+      if (type === 'Ticks') for (let i = 0; i <= 5; i++) if (i !== 2) add(f, [circle(2, 'Label/Tertiary', { name: 'Tick' }), { abs: [9 + 40 * i, 14] }]);
       return f;
     } });
   }
   return variants('Slider', list, { cols: 4 });
 }
 
+// Regular bars are 8 points tall; the small ones inside rows are 6.
+function progressBar(width, value, { h = 8, color = 'Accent', track = 'Control/Track', component = false } = {}) {
+  return box({ component, name: 'Progress', w: width, h, radius: h / 2, fill: track, clip: true }, value > 0 ? [[rect(Math.max(h, Math.round(width * value)), h, color, { radius: h / 2, name: 'Value' }), { abs: [0, 0] }]] : []);
+}
 function progressSet() {
   const list = [];
   for (const value of ['0%', '30%', '70%', '100%', 'Indeterminate']) list.push({ props: { Type: 'Bar', Value: value }, build: () => {
-    const W = 200;
-    const f = box({ component: true, w: W, h: 6, radius: 3, fill: 'Control/Track', clip: true });
-    const p = value === 'Indeterminate' ? null : parseInt(value) / 100;
-    if (p) add(f, [rect(W * p, 6, 'Accent', { radius: 3 }), { abs: [0, 0] }]);
-    if (value === 'Indeterminate') add(f, [rect(60, 6, 'Accent', { radius: 3, name: 'Moving segment' }), { abs: [70, 0] }]);
+    const f = progressBar(200, value === 'Indeterminate' ? 0 : parseInt(value) / 100, { component: true });
+    if (value === 'Indeterminate') add(f, [rect(60, 8, 'Accent', { radius: 4, name: 'Moving segment' }), { abs: [70, 0] }]);
     return f;
   } });
+  for (const value of ['0%', '30%', '70%', '100%']) list.push({ props: { Type: 'Small bar', Value: value }, build: () => progressBar(60, parseInt(value) / 100, { h: 6, component: true }) });
   for (const size of ['Mini', 'Small', 'Regular']) list.push({ props: { Type: 'Spinner', Value: size }, build: () => {
-    const d = { Mini: 12, Small: 16, Regular: 32 }[size];
+    const d = { Mini: 10, Small: 16, Regular: 32 }[size];
     const f = box({ component: true, w: d, h: d });
     add(f, spinner(d));
     return f;
@@ -280,15 +295,16 @@ function badgeSet() {
 // ——— Lists ———
 function sidebarRow({ type, state, title, count = '', sym = 'tray', seed = 0, label = 'PM', component = false }) {
   const sel = state === 'Selected';
+  const place = type === 'Place';
   const fg = sel ? 'Label/On accent' : 'Label/Primary';
-  const rowFill = { Selected: 'Selection/Focused', 'Selected unfocused': 'Selection/Unfocused', 'Drop target': 'Accent subtle' }[state] || null;
-  const lead = type === 'Place' ? icon(sym, 15, sel ? 'Label/On accent' : 'Accent', 20) : artImage(20, seed, label);
-  const countBadge = () => count ? hbox({ name: 'Badge', h: 16, pad: [0, 6], radius: 8, fill: sel && type === 'Place' ? 'Fill/On accent' : null }, [text(count, 'Subheadline', sel ? 'Label/On accent' : 'Label/Secondary', { name: 'Count' })]) : null;
-  const trail = state === 'Error' ? icon('exclamationmark.triangle.fill', 11, sel ? 'Label/On accent' : 'Status/Warning', 14) : state === 'Updating' ? spinner(12) : countBadge();
-  const row = hbox({ name: 'Row', w: 200, h: 28, pad: [0, 8], gap: 7, radius: 8, fill: rowFill, ...(state === 'Drop target' ? { stroke: 'Accent', strokeWeight: 2 } : {}) }, [
-    lead, [text(title, 'Body', fg, { name: 'Title', truncate: 120 }), { grow: 1 }], trail,
+  const rowFill = { Selected: 'Selection/Sidebar', 'Selected unfocused': 'Selection/Sidebar unfocused', 'Drop target': 'Accent subtle' }[state] || null;
+  const lead = place ? icon(sym, 17, sel ? 'Label/On accent' : 'Accent', 20) : artImage(20, seed, label);
+  const trail = state === 'Error' ? icon('exclamationmark.triangle.fill', 12, sel ? 'Label/On accent' : 'Status/Warning', 14) : state === 'Updating' ? spinner(10)
+    : count ? text(count, 'Subheadline', sel ? 'Label/On accent' : 'Label/Secondary', { name: 'Count', weight: sel ? 'Semibold' : undefined }) : null;
+  const row = hbox({ name: 'Row', w: 200, h: 32, pad: [0, 10, 0, place ? 9 : 6], gap: place ? 7 : 8, radius: 8, fill: rowFill, ...(state === 'Drop target' ? { stroke: 'Accent', strokeWeight: 2 } : {}) }, [
+    lead, [text(title, 'Body', fg, { name: 'Title', truncate: 120, weight: state.startsWith('Selected') ? 'Semibold' : undefined }), { grow: 1 }], trail,
   ]);
-  return hbox({ component, name: 'Sidebar item', w: 220, h: 28, pad: [0, 10] }, [row]);
+  return hbox({ component, name: 'Sidebar item', w: 220, h: 32, pad: [0, 10] }, [row]);
 }
 function sidebarItemSet() {
   const list = [];
@@ -299,13 +315,14 @@ function sidebarItemSet() {
   return variants('Sidebar item', list, { cols: 5, fill: 'Background/Sidebar' });
 }
 
+function sidebarHeader(title, { hover = false, component = false } = {}) {
+  return hbox({ component, name: 'Sidebar header', w: 220, h: 32, pad: [0, 18, 3, 14], justify: 'between', align: 'end' }, [
+    text(title, 'Subheadline', 'Label/Sidebar header', { weight: 'Semibold', name: 'Title' }),
+    hover ? icon('chevron.down', 9, 'Label/Secondary', 14) : null,
+  ]);
+}
 function sidebarHeaderSet() {
-  const list = ['Default', 'Hover'].map((state) => ({ props: { State: state }, build: () =>
-    hbox({ component: true, w: 220, h: 28, pad: [0, 18], justify: 'between' }, [
-      text('Subscriptions', 'Subheadline', 'Label/Secondary', { weight: 'Bold', name: 'Title' }),
-      state === 'Hover' ? icon('chevron.down', 9, 'Label/Secondary', 14) : null,
-    ]) }));
-  return variants('Sidebar header', list, { fill: 'Background/Sidebar' });
+  return variants('Sidebar header', ['Default', 'Hover'].map((state) => ({ props: { State: state }, build: () => sidebarHeader('Podcasts', { hover: state === 'Hover', component: true }) })), { fill: 'Background/Sidebar' });
 }
 
 function artworkSet() {
@@ -324,7 +341,7 @@ function artworkSet() {
 
 // Row width decides what fits: Regular (600+), Compact (420-599) and Narrow (below 420). The title and play button always stay.
 const rowDensity = (width) => (width >= 600 ? 'Regular' : width >= 420 ? 'Compact' : 'Narrow');
-function episodeRow({ state, status, artwork = true, queued = true, favorite = false, label = 'PM', seed = 0, title = 'Why prices feel higher than the numbers say', podcast = 'Planet Money', date = '24 Dec 2026', component = true, width = 760 }) {
+function episodeRow({ state, status, artwork = true, queued = true, favorite = false, label = 'PM', seed = 0, title = 'Why prices feel higher than the numbers say', podcast = 'Planet Money', date = '24 Dec 2026', component = true, width = 760, height = 56, line = true }) {
   const density = rowDensity(width);
   const sel = state === 'Selected';
   const playing = state === 'Now playing';
@@ -336,7 +353,7 @@ function episodeRow({ state, status, artwork = true, queued = true, favorite = f
     playing ? icon('waveform', 9, fg('Accent'), 10) : unplayed ? circle(8, fg('Status/Unplayed')) : null,
   ]);
   const meta = [];
-  if (status === 'Downloading') meta.push(hbox({ gap: 6 }, [box({ w: density === 'Regular' ? 60 : 40, h: 4, radius: 2, fill: 'Control/Track', clip: true }, [[rect(density === 'Regular' ? 26 : 17, 4, fg('Accent'), { radius: 2 }), { abs: [0, 0] }]]), density === 'Regular' ? text('43%', 'Subheadline', fg('Label/Secondary')) : null]));
+  if (status === 'Downloading') meta.push(hbox({ gap: 6 }, [progressBar(density === 'Regular' ? 60 : 40, 0.43, { h: 6, color: fg('Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }), density === 'Regular' ? text('43%', 'Subheadline', fg('Label/Secondary')) : null]));
   if (status === 'Downloaded') meta.push(icon('arrow.down.circle.fill', 11, fg('Label/Secondary'), 14));
   if (status === 'Failed') meta.push(hbox({ gap: 4 }, [icon('exclamationmark.circle', 11, fg('Status/Error'), 14), text(density === 'Regular' ? 'Download failed' : 'Failed', 'Subheadline', fg('Label/Primary'))]));
   // The star shows only on favorites; clicking it unmarks one. Marking is in the menus and ⇧⌘F.
@@ -348,12 +365,12 @@ function episodeRow({ state, status, artwork = true, queued = true, favorite = f
   const textW = Math.max(80, width - 20 - 16 - 10 - (artwork ? 48 : 0) - 24 - 24 - (meta.length ? statusBox.width + 8 : 0));
   const shortDate = date.replace(/ \d{4}$/, '');
   const subText = density === 'Narrow' ? `${podcast} · ${shortDate}${status === 'Played' ? '' : ' · ' + duration}` : `${podcast} · ${date}`;
-  const progress = status === 'In progress' ? box({ name: 'Progress', w: 40, h: 3, radius: 1.5, fill: sel ? 'Fill/On accent' : 'Control/Track', clip: true }, [[rect(16, 3, fg('Accent'), { radius: 1.5 }), { abs: [0, 0] }]]) : null;
+  const progress = status === 'In progress' ? progressBar(40, 0.4, { h: 6, color: fg('Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }) : null;
   const subW = textW - (progress ? 48 : 0);
   const subNode = text(subText, 'Subheadline', fg('Label/Secondary'), { name: 'Subtitle' });
   if (subNode.width > subW) { subNode.textAutoResize = 'NONE'; subNode.resize(subW, subNode.height); subNode.textTruncation = 'ENDING'; subNode.maxLines = 1; }
   const sub = hbox({ gap: 8 }, [subNode, progress]);
-  const row = hbox({ name: 'Row', h: 52, pad: [0, 10, 0, 6], gap: 8, radius: 8, fill: { Selected: 'Selection/Focused', 'Selected unfocused': 'Selection/Unfocused' }[state] || null }, [
+  const row = hbox({ name: 'Row', h: height, pad: [0, 10, 0, 6], gap: 8, radius: 8, fill: { Selected: 'Selection/Focused', 'Selected unfocused': 'Selection/Unfocused' }[state] || null }, [
     lead,
     artwork ? artImage(40, seed, label) : null,
     [vbox({ name: 'Text', gap: 2 }, [
@@ -363,7 +380,24 @@ function episodeRow({ state, status, artwork = true, queued = true, favorite = f
     meta.length ? statusBox : null,
     icon(playing ? 'pause.circle.fill' : 'play.circle', 19, fg(playing ? 'Accent' : 'Label/Secondary'), 24),
   ]);
-  return hbox({ component, name: 'Episode row', w: width, h: 56, pad: [0, 10] }, [[row, { fillW: true }]]);
+  const lineX = artwork ? 82 : 34;
+  return hbox({ component, name: 'Episode row', w: width, h: height, pad: [0, 10] }, [
+    [row, { fillW: true }],
+    line && !state.startsWith('Selected') ? [rect(width - lineX - 16, 1, 'Separator', { name: 'Row line' }), { abs: [lineX, height - 1] }] : null,
+  ]);
+}
+// As the system list does: no line under the last row or above a selection, and neighboring selected rows join.
+function joinRows(rows) {
+  const selected = (r) => !r.findOne((n) => n.name === 'Row line');
+  rows.forEach((r, i) => {
+    const line = r.findOne((n) => n.name === 'Row line'), next = rows[i + 1];
+    if (line && (!next || selected(next))) line.visible = false;
+    if (!line && next && selected(next)) {
+      const a = r.findOne((n) => n.name === 'Row'), b = next.findOne((n) => n.name === 'Row');
+      a.bottomLeftRadius = 0; a.bottomRightRadius = 0; b.topLeftRadius = 0; b.topRightRadius = 0;
+    }
+  });
+  return rows;
 }
 function episodeRowSet() {
   const list = [];
@@ -374,7 +408,7 @@ function episodeRowSet() {
   for (const status of ['Unplayed', 'Played']) for (const state of ['Default', 'Selected']) {
     list.push({ props: { Status: status, State: state, Favorite: 'Yes' }, build: () => episodeRow({ state, status, favorite: true }) });
   }
-  return variants('Episode row', list, { cols: 2, gapX: 16, gapY: 8, fill: 'Background/Content' });
+  return variants('Episode row', list, { cols: 1, gapX: 16, gapY: 8, fill: 'Background/Content' });
 }
 
 function listHeaderSet() {
@@ -382,7 +416,7 @@ function listHeaderSet() {
     hbox({ component: true, w: 760, h: 28, pad: [0, 20], fill: state === 'Sticky' ? 'Background/Bar' : null, effects: state === 'Sticky' ? [blur(20)] : undefined }, [
       text('Today', 'Subheadline', 'Label/Secondary', { weight: 'Bold', name: 'Title' }),
     ]) }));
-  return variants('List section header', list, { fill: 'Background/Content' });
+  return variants('List section header', list, { cols: 1, fill: 'Background/Content' });
 }
 
 function podcastTileSet() {
@@ -391,7 +425,7 @@ function podcastTileSet() {
       artImage(160, i + 2, ['PM', 'HI', 'SY', 'RL'][i]),
       vbox({ gap: 1 }, [
         hbox({ gap: 4, w: 160 }, [[text(['Planet Money', 'Hidden Brain', 'Syntax', 'Radiolab'][i], 'Body Emphasized', 'Label/Primary', { truncate: 130, name: 'Title' }), { grow: 1 }],
-          state === 'Error' ? icon('exclamationmark.triangle.fill', 11, 'Status/Warning', 14) : state === 'Updating' ? spinner(12) : null]),
+          state === 'Error' ? icon('exclamationmark.triangle.fill', 11, 'Status/Warning', 14) : state === 'Updating' ? spinner(10) : null]),
         text(state === 'Error' ? 'Can’t refresh' : '3 new', 'Subheadline', state === 'Error' ? 'Label/Primary' : 'Label/Secondary', { name: 'Subtitle' }),
       ]),
     ]) }));
@@ -400,12 +434,12 @@ function podcastTileSet() {
 
 function searchRow({ state, title = 'Hidden Brain', author = 'Hidden Brain, Shankar Vedantam', seed = 3, label = 'HB', component = false, width = 460 }) {
   const sel = state === 'Selected';
-  return hbox({ component, name: 'Search result', w: width, h: 60, pad: [0, 10], gap: 10, radius: 8, fill: sel ? 'Selection/Focused' : null }, [
-    artImage(44, seed, label),
+  return hbox({ component, name: 'Search result', w: width, h: 48, pad: [0, 10, 0, 6], gap: 10, fill: sel ? 'Selection/Focused' : null }, [
+    artImage(40, seed, label),
     [vbox({ gap: 2 }, [text(title, 'Body Emphasized', sel ? 'Label/On accent' : 'Label/Primary', { name: 'Title' }), text(author, 'Subheadline', sel ? 'Label/On accent' : 'Label/Secondary', { name: 'Author' })]), { grow: 1 }],
-    state === 'Subscribing' ? hbox({ gap: 6 }, [spinner(12), text('Subscribing…', 'Subheadline', 'Label/Secondary')])
+    state === 'Subscribing' ? hbox({ gap: 6 }, [spinner(10), text('Subscribing…', 'Subheadline', 'Label/Secondary')])
       : state === 'Subscribed' ? hbox({ gap: 4 }, [icon('checkmark', 10, 'Label/Secondary', 12), text('Subscribed', 'Subheadline', 'Label/Secondary')])
-      : hbox({ h: 20, pad: [0, 8], radius: 10, fill: sel ? 'Fill/On accent' : 'Control/Background' }, [text('Subscribe', 'Subheadline', sel ? 'Label/On accent' : 'Label/Primary')]),
+      : hbox({ h: 20, pad: [0, 10], radius: 5, fill: sel ? 'Fill/On accent' : 'Control/Background' }, [text('Subscribe', 'Subheadline', sel ? 'Label/On accent' : 'Label/Primary')]),
   ]);
 }
 function searchResultSet() {
@@ -424,7 +458,7 @@ function downloadRowNode(state, title = 'Syntax: Episode 900', seed = 4, label =
     [vbox({ gap: 3 }, [
       text(title, 'Body', 'Label/Primary', { name: 'Title' }),
       hbox({ gap: 8 }, [
-        state === 'Downloading' || state === 'Paused' ? box({ w: 160, h: 4, radius: 2, fill: 'Control/Track', clip: true }, [[rect(160 * p, 4, state === 'Paused' ? 'Label/Tertiary' : 'Accent', { radius: 2 }), { abs: [0, 0] }]]) : null,
+        state === 'Downloading' || state === 'Paused' ? progressBar(160, p, { h: 6, color: state === 'Paused' ? 'Label/Tertiary' : 'Accent' }) : null,
         state === 'Failed' ? icon('exclamationmark.circle', 10, 'Status/Error', 12) : null,
         text(detail, 'Subheadline', state === 'Failed' ? 'Label/Primary' : 'Label/Secondary', { name: 'Detail' }),
       ]),
@@ -460,20 +494,16 @@ function playerBar({ state, component = true, width = 900 }) {
   const buffering = state === 'Buffering' || state === 'Loading';
   const reconnecting = state === 'Reconnecting';
   const playingLike = ['Playing', 'Buffering', 'Scrubbing', 'Reconnecting', 'Sleep timer'].includes(state);
-  const ctl = (name, pt, color = 'Label/Primary', w = 28) => hbox({ w, h: 28, justify: 'center' }, [icon(name, pt, color, w)]);
+  const ctl = (name, pt, color = 'Label/Secondary', w = 28) => hbox({ w, h: 28, justify: 'center' }, [icon(name, pt, color, w)]);
   const scrub = () => hbox({ name: 'Scrubber', gap: 8 }, [
     text('12:04', 'Caption 1', 'Label/Secondary', { name: 'Elapsed' }),
-    box({ name: 'Track', w: trackW, h: 10 }, [
-      [rect(trackW, 3, 'Control/Track', { radius: 1.5 }), { abs: [0, 3.5] }],
-      [rect(Math.round(trackW * 0.32), 3, err ? 'Label/Tertiary' : 'Label/Secondary', { radius: 1.5 }), { abs: [0, 3.5] }],
-      state === 'Scrubbing' ? [box({ w: 10, h: 10, radius: 5, fill: 'Control/Knob', effects: [shadow(1, 3, 0.3)], stroke: 'Control/Border' }), { abs: [Math.round(trackW * 0.32) - 5, 0] }] : null,
-    ].filter(Boolean)),
-    buffering || reconnecting ? spinner(12) : text('-25:31', 'Caption 1', 'Label/Secondary', { name: 'Remaining' }),
+    slider(trackW, 0.32, { size: 'Mini', disabled: state === 'Loading', dragging: state === 'Scrubbing' }),
+    buffering || reconnecting ? spinner(10) : text('-25:31', 'Caption 1', 'Label/Secondary', { name: 'Remaining' }),
   ]);
   return hbox({ component, name: 'Player bar', w: width, h: 60, pad: [0, 14], gap: 14, fill: 'Background/Bar', effects: [blur(30)] }, [
     [rect(width, 1, 'Separator', { name: 'Top separator' }), { abs: [0, 0] }],
     density === 'Narrow' ? null : artImage(44, 0),
-    hbox({ name: 'Controls', gap: 6 }, [skips ? ctl('gobackward.15', 15) : null, (state === 'Loading' ? hbox({ w: 32, h: 28, justify: 'center' }, [spinner(18, 'Label/Primary')]) : ctl(playingLike ? 'pause.fill' : 'play.fill', 20, err ? 'Label/Tertiary' : 'Label/Primary', 32)), skips ? ctl('goforward.30', 15) : null]),
+    hbox({ name: 'Controls', gap: 6 }, [skips ? ctl('gobackward.15', 15) : null, (state === 'Loading' ? hbox({ w: 32, h: 28, justify: 'center' }, [spinner(16)]) : ctl(playingLike ? 'pause.fill' : 'play.fill', 20, err ? 'Label/Tertiary' : 'Label/Secondary', 32)), skips ? ctl('goforward.30', 15) : null]),
     [vbox({ name: 'Now playing', gap: 1 }, [
       text('Why prices feel higher than the numbers say', 'Body', 'Label/Primary', { truncate: trackW + 80, name: 'Title' }),
       err ? hbox({ gap: 4 }, [icon('exclamationmark.circle', 10, 'Status/Error', 12), text('Can’t play this episode. The server didn’t respond.', 'Subheadline', 'Label/Primary')])
@@ -481,9 +511,9 @@ function playerBar({ state, component = true, width = 900 }) {
         : text(state === 'Loading' ? 'Planet Money · Loading…' : 'Planet Money', 'Subheadline', 'Label/Secondary', { name: 'Podcast' }),
       err ? null : scrub(),
     ]), { grow: 1 }],
-    err ? hbox({ h: 24, pad: [0, 12], radius: 12, fill: 'Control/Background' }, [text('Try Again', 'Body')]) : null,
-    density === 'Narrow' ? null : hbox({ name: 'Speed', h: 24, pad: [0, 6, 0, 10], gap: 4, radius: 12, fill: 'Control/Background' }, [text('1.2×', 'Body'), icon('chevron.down', 8, 'Label/Secondary', 12)]),
-    density !== 'Regular' ? ctl('ellipsis.circle', 15, 'Label/Secondary') : state === 'Sleep timer' ? hbox({ name: 'Sleep timer', h: 24, pad: [0, 8], gap: 4, radius: 12, fill: 'Accent subtle' }, [icon('timer', 11, 'Accent', 14), text('14:59', 'Callout', 'Label/Primary', { weight: 'Medium' })]) : ctl('moon.zzz', 14, 'Label/Secondary'),
+    err ? pill('Try Again') : null,
+    density === 'Narrow' ? null : hbox({ name: 'Speed', h: 24, pad: [0, 8, 0, 12], gap: 16, radius: 6, fill: 'Control/Background' }, [text('1.2×', 'Body'), icon('chevron.down', 9, 'Label/Primary', 12)]),
+    density !== 'Regular' ? ctl('ellipsis.circle', 15, 'Label/Secondary') : state === 'Sleep timer' ? hbox({ name: 'Sleep timer', h: 24, pad: [0, 8], gap: 4, radius: 6, fill: 'Accent subtle' }, [icon('timer', 11, 'Accent', 14), text('14:59', 'Callout', 'Label/Primary', { weight: 'Medium' })]) : ctl('moon.zzz', 14, 'Label/Secondary'),
     ctl('airplayaudio', 15, 'Label/Secondary'),
   ]);
 }
@@ -510,7 +540,7 @@ function menuItemSet() {
 }
 
 function menuSet(itemSet) {
-  const sep = () => hbox({ name: 'Separator', w: 240, h: 9, pad: [0, 10] }, [[rect(220, 1, 'Separator'), { fillW: true }]]);
+  const sep = () => hbox({ name: 'Separator', w: 240, h: 11, pad: [0, 10] }, [[rect(220, 1, 'Separator'), { fillW: true }]]);
   const item = (label, shortcut, state = 'Default', type = 'Plain') => {
     const i = inst(itemSet, { Type: type, State: state });
     const t = i.findOne((n) => n.name === 'Label'); if (t) t.characters = label;
@@ -530,7 +560,7 @@ function menuSet(itemSet) {
     { props: { Context: 'Sort' }, build: () => menu([item('Manual Order', '', 'Default', 'Checked'), sep(), item('Newest First', '', 'Highlighted'), item('Oldest First', ''), item('Shortest First', ''), item('Podcast Name', ''), sep(), item('Lock Queue', '')]) },
     { props: { Context: 'Podcast' }, build: () => menu([item('Refresh', '⌘R'), item('Mark All as Played', ''), sep(), item('Podcast Settings…', ''), item('Copy Feed Address', ''), sep(), item('Unsubscribe…', '', 'Default', 'Destructive')]) },
   ];
-  return variants('Menu', list, { gapX: 32 });
+  return variants('Menu', list, { cols: 3, gapX: 32 });
 }
 
 function tooltipSet() {
@@ -541,20 +571,23 @@ function tooltipSet() {
 function appIcon(size, sym = 'antenna.radiowaves.left.and.right') {
   return box({ name: 'App icon', w: size, h: size, radius: Math.round(size * 0.23), fills: [{ type: 'GRADIENT_LINEAR', gradientTransform: [[0, 1, 0], [-1, 0, 1]], gradientStops: [{ position: 0, color: rgba('5E5CE6') }, { position: 1, color: rgba('BF5AF2') }] }] }, [[icon(sym, Math.round(size * 0.46), 'Label/On accent', size), { abs: [0, 0] }]]);
 }
-function alertBox({ title, message, primary = 'OK', cancel = null, destructive = false, error = false, component = false }) {
-  const btn = (label, kind) => [hbox({ h: 28, radius: 14, justify: 'center', fill: kind === 'default' ? 'Accent' : kind === 'destructive' ? 'System/Red' : 'Control/Background' }, [text(label, 'Body', kind === 'default' || kind === 'destructive' ? 'Label/On accent' : kind === 'destructive' ? 'System/Red' : 'Label/Primary', { weight: kind === 'cancel' ? undefined : 'Medium' })]), { grow: 1 }];
-  return vbox({ component, name: 'Alert', w: 280, pad: 20, gap: 12, radius: 16, align: 'center', fill: 'Background/Menu', effects: [blur(40), shadow(12, 40, 0.3)] }, [
-    appIcon(56, error ? 'exclamationmark.triangle.fill' : 'antenna.radiowaves.left.and.right'),
-    text(title, 'Headline', 'Label/Primary', { w: 240, align: 'CENTER', name: 'Title' }),
-    text(message, 'Callout', 'Label/Primary', { w: 240, align: 'CENTER', name: 'Message' }),
-    hbox({ name: 'Buttons', w: 240, gap: 8 }, [cancel ? btn(cancel, 'cancel') : null, btn(primary, destructive ? 'destructive' : 'default')]),
+// As macOS 27 lays alerts out: no icon, and text that wraps aligns to the leading edge.
+function alertBox({ title, message, primary = 'OK', cancel = null, destructive = false, component = false }) {
+  const btn = (label, kind) => [hbox({ h: 28, radius: 14, justify: 'center', fill: { default: 'Accent', destructive: 'Control/Destructive', cancel: 'Control/Background' }[kind] }, [text(label, 'Body', { default: 'Label/On accent', destructive: 'System/Red', cancel: 'Label/Primary' }[kind])]), { grow: 1 }];
+  const titleText = text(title, 'Headline', 'Label/Primary', { name: 'Title' });
+  const messageText = text(message, 'Body', 'Label/Primary', { name: 'Message' });
+  const align = titleText.width > 220 || messageText.width > 220 ? 'LEFT' : 'CENTER';
+  for (const t of [titleText, messageText]) { t.resize(220, t.height); t.textAutoResize = 'HEIGHT'; t.textAlignHorizontal = align; }
+  return vbox({ component, name: 'Alert', w: 260, pad: [20, 16, 16, 16], gap: 16, radius: 26, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(40), shadow(12, 40, 0.3)] }, [
+    vbox({ name: 'Text', gap: 10, pad: [0, 4] }, [titleText, messageText]),
+    hbox({ name: 'Buttons', w: 228, gap: 8 }, [cancel ? btn(cancel, 'cancel') : null, btn(primary, destructive ? 'destructive' : 'default')]),
   ]);
 }
 function alertSet() {
   const types = {
     Destructive: { title: 'Unsubscribe from “Planet Money”?', message: 'Its downloaded episodes are deleted. Your listening history stays.', primary: 'Unsubscribe', cancel: 'Cancel', destructive: true },
     Informational: { title: 'Imported 24 podcasts', message: '2 feeds couldn’t be reached. They’ll be tried again at the next refresh.' },
-    Error: { title: 'Couldn’t import the file', message: 'The file isn’t an OPML subscription list.', error: true },
+    Error: { title: 'Couldn’t import the file', message: 'The file isn’t an OPML subscription list.' },
   };
   return variants('Alert', Object.entries(types).map(([type, o]) => ({ props: { Type: type }, build: () => alertBox({ ...o, component: true }) })));
 }
@@ -564,7 +597,7 @@ function emptyView({ sym, title, desc, actions = [], component = false, primary 
     icon(sym, 40, 'Label/Tertiary', 56),
     text(title, 'Title 2', 'Label/Primary', { weight: 'Bold', w, align: 'CENTER', name: 'Title' }),
     text(desc, 'Body', 'Label/Secondary', { w: w - 20, align: 'CENTER', name: 'Description' }),
-    actions.length ? hbox({ gap: 8, pad: [6, 0, 0, 0] }, actions.map((a) => hbox({ h: 24, pad: [0, 12], radius: 12, fill: a === primary ? 'Accent' : 'Control/Background' }, [text(a, 'Body', a === primary ? 'Label/On accent' : 'Label/Primary', { weight: a === primary ? 'Medium' : undefined })]))) : null,
+    actions.length ? hbox({ gap: 8, pad: [6, 0, 0, 0] }, actions.map((a) => pill(a, a === primary ? 'prominent' : 'bordered'))) : null,
   ]);
 }
 const EMPTY_TYPES = {
@@ -584,7 +617,7 @@ const EMPTY_TYPES = {
   'No history': { sym: 'clock.arrow.circlepath', title: 'No History', desc: 'Episodes you play appear here, newest first.' },
 };
 function emptyStateSet() {
-  return variants('Empty state', Object.entries(EMPTY_TYPES).map(([type, o]) => ({ props: { Type: type }, build: () => emptyView({ ...o, component: true }) })), { cols: 4, gapX: 32, fill: 'Background/Content' });
+  return variants('Empty state', Object.entries(EMPTY_TYPES).map(([type, o]) => ({ props: { Type: type }, build: () => emptyView({ ...o, component: true }) })), { cols: 3, gapX: 32, fill: 'Background/Content' });
 }
 
 function bannerSet() {
@@ -597,7 +630,7 @@ function bannerSet() {
     hbox({ component: true, w: 720, pad: [10, 12], gap: 10, radius: 10, fill: bg }, [
       icon(sym, 14, fg, 18),
       [vbox({ gap: 1 }, [text(title, 'Body Emphasized', 'Label/Primary', { name: 'Title' }), text(msg, 'Callout', 'Label/Secondary', { name: 'Message' })]), { grow: 1 }],
-      hbox({ name: 'Action button', h: 22, pad: [0, 10], radius: 11, fill: 'Control/Background' }, [text(action, 'Callout', 'Label/Primary', { name: 'Action' })]),
+      hbox({ name: 'Action button', h: 20, pad: [0, 10], radius: 5, fill: 'Control/Background' }, [text(action, 'Subheadline', 'Label/Primary', { name: 'Action' })]),
       icon('xmark', 10, 'Label/Secondary', 18),
     ]) }));
   return variants('Banner', list, { cols: 1, gapY: 12, fill: 'Background/Content' });
@@ -605,38 +638,42 @@ function bannerSet() {
 
 function windowControlsSet() {
   const list = ['Active', 'Inactive', 'Hover'].map((state) => ({ props: { State: state }, build: () =>
-    hbox({ component: true, gap: 8 }, ['Close', 'Minimize', 'Zoom'].map((b) => {
-      const c = box({ name: b, w: 12, h: 12, radius: 6, fill: state === 'Inactive' ? 'Window/Inactive' : 'Window/' + b, dir: 'h', justify: 'center', align: 'center' });
+    hbox({ component: true, gap: 9 }, ['Close', 'Minimize', 'Zoom'].map((b) => {
+      const c = box({ name: b, w: 14, h: 14, radius: 7, fill: state === 'Inactive' ? 'Window/Inactive' : 'Window/' + b, dir: 'h', justify: 'center', align: 'center' });
       if (state === 'Hover') add(c, icon({ Close: 'xmark', Minimize: 'minus', Zoom: 'plus' }[b], 6, 'Label/Secondary', 8));
       return c;
     })) }));
   return variants('Window controls', list);
 }
 
-function glassGroup(items) {
-  return hbox({ name: 'Glass group', h: 36, pad: [0, 4], gap: 2, radius: 18, fill: 'Background/Glass', effects: [blur(20), shadow(1, 6, 0.12)] },
-    items.map((it) => hbox({ w: 32, h: 32, justify: 'center', radius: 16, fill: it.on ? 'Accent subtle' : null, opacity: it.disabled ? 0.35 : 1 }, [it.spinner ? spinner(14, 'Label/Primary') : icon(it.sym, 15, it.on ? 'Accent' : 'Label/Primary', 20)])));
+// Toolbar items in one glass capsule. An item that is on fills with the accent; a menu shows its chevron.
+function glassGroup(items, component = false) {
+  const single = items.length === 1;
+  return hbox({ component, name: 'Glass group', h: 36, w: single && !items[0].menu ? 36 : undefined, justify: 'center', pad: [0, single ? 0 : 4], gap: 1, radius: 18, fill: 'Background/Glass', stroke: 'Separator', effects: [blur(20), shadow(1, 6, 0.08)] },
+    items.map((it) => hbox({ w: it.menu ? 49 : 35, h: 36, justify: 'center', gap: 2, opacity: it.disabled ? 0.35 : 1 }, [
+      hbox({ w: it.menu ? 24 : 30, h: 28, justify: 'center', radius: 14, fill: it.on ? 'Accent' : null }, [it.spinner ? spinner(16) : icon(it.sym, 17, it.on ? 'Label/On accent' : 'Label/Primary', 22)]),
+      it.menu ? icon('chevron.down', 8, 'Label/Primary', 10) : null,
+    ])));
 }
-function toolbarBar({ title = 'Inbox', subtitle = '20 episodes', state = 'Default', width = 660, component = false, inspector = false }) {
-  const refreshing = state === 'Refreshing';
-  const search = state === 'Search';
-  return hbox({ component, name: 'Toolbar', w: width, h: 52, pad: [0, 12, 0, 20], gap: 10 }, [
-    [vbox({ gap: 0 }, [
-      text(title, 'Headline', 'Label/Primary', { name: 'Title' }),
-      refreshing ? hbox({ gap: 4 }, [text('Updating 12 of 40…', 'Subheadline', 'Label/Secondary', { name: 'Subtitle' })]) : text(subtitle, 'Subheadline', 'Label/Secondary', { name: 'Subtitle' }),
-    ]), { grow: 1 }],
-    state === 'With sort' || state === 'Locked' ? glassGroup([{ sym: 'arrow.up.arrow.down', disabled: state === 'Locked' }, { sym: state === 'Locked' ? 'lock.fill' : 'lock.open', on: state === 'Locked' }]) : null,
-    search ? hbox({ name: 'Search', w: 220, h: 32, pad: [0, 10], gap: 6, radius: 16, fill: 'Background/Glass', effects: [blur(20), shadow(1, 6, 0.12)], ...focusRing() }, [icon('magnifyingglass', 12, 'Label/Secondary', 16), text('price', 'Body', 'Label/Primary'), spacer(), icon('xmark.circle.fill', 12, 'Label/Tertiary', 16)])
-      : glassGroup([{ sym: 'magnifyingglass' }]),
-    glassGroup([{ sym: 'arrow.clockwise', spinner: refreshing }, { sym: 'plus' }, { sym: 'sidebar.trailing', on: inspector }]),
-  ]);
-}
-// When the toolbar runs out of room, low-priority items move into the » overflow menu, as NSToolbar does. Search and Add stay.
-function toolbarOverflow({ title = 'Queue', subtitle = '8 episodes · 4 h 12 min', width = 380, padLeft = 20 } = {}) {
-  return hbox({ name: 'Toolbar', w: width, h: 52, pad: [0, 12, 0, padLeft], gap: 10 }, [
-    [vbox({ gap: 0 }, [text(title, 'Headline', 'Label/Primary', { name: 'Title', truncate: Math.max(60, width - padLeft - 12 - 126) }), text(subtitle, 'Subheadline', 'Label/Secondary', { name: 'Subtitle', truncate: Math.max(60, width - padLeft - 12 - 126) })]), { grow: 1 }],
-    glassGroup([{ sym: 'magnifyingglass' }]),
-    glassGroup([{ sym: 'plus' }, { sym: 'chevron.right.2' }]),
+const TOOLBAR_GAP = 8, SEARCH_MIN = 172, SEARCH_MAX = 326;
+// The window's toolbar at any width, as the system lays it out: search shrinks, then becomes a button, and when even that
+// doesn't fit, Refresh, Add and Notes move into the » menu.
+function toolbarBar({ title = 'Inbox', subtitle = '20 episodes', state = 'Default', width = 660, component = false, inspector = false, padLeft = 20 }) {
+  const refreshing = state === 'Refreshing', locked = state === 'Locked';
+  const lines = [text(title, subtitle ? 'Headline' : 'Title 3', 'Label/Primary', { name: 'Title', weight: subtitle ? undefined : 'Semibold' }),
+    subtitle ? text(refreshing ? 'Updating 12 of 40…' : subtitle, 'Subheadline', 'Label/Secondary', { name: 'Subtitle' }) : null].filter(Boolean);
+  const lead = state === 'With sort' || locked ? [glassGroup([{ sym: 'arrow.up.arrow.down', menu: true, disabled: locked }]), glassGroup([{ sym: locked ? 'lock.fill' : 'lock.open', on: locked }])] : [];
+  const actions = glassGroup([{ sym: 'arrow.clockwise', spinner: refreshing }, { sym: 'plus' }, { sym: 'sidebar.trailing' }]);
+  const titleW = Math.max(...lines.map((l) => l.width));
+  const room = (nodes) => width - padLeft - TOOLBAR_GAP - titleW - nodes.reduce((sum, n) => sum + n.width + TOOLBAR_GAP, 0);
+  const free = room([...lead, actions]);
+  const search = free >= SEARCH_MIN
+    ? searchField(state === 'Search' ? 'Filled' : 'Empty', { value: 'price', width: Math.round(Math.min(SEARCH_MAX, Math.max(SEARCH_MIN, free - 100))) })
+    : glassGroup([{ sym: 'magnifyingglass' }]);
+  const overflow = free < 36 + TOOLBAR_GAP;
+  if (overflow) actions.remove();
+  return hbox({ component, name: 'Toolbar', w: width, h: 52, pad: [0, TOOLBAR_GAP, 0, padLeft], gap: TOOLBAR_GAP, fill: inspector ? 'Background/Toolbar' : null }, [
+    [vbox({ name: 'Titles', gap: 0 }, lines), { grow: 1 }], ...lead, overflow ? glassGroup([{ sym: 'chevron.right.2' }]) : actions, search,
   ]);
 }
 function toolbarSet() {
@@ -645,22 +682,26 @@ function toolbarSet() {
   return variants('Toolbar', list, { cols: 1, fill: 'Background/Content' });
 }
 
-function formSet(switchS, popupS, stepperS) {
-  const row = (label, control, last) => vbox({ name: 'Row', w: 520 }, [
-    hbox({ w: 520, h: 40, pad: [0, 12], justify: 'between' }, [text(label, 'Body', 'Label/Primary', { name: 'Label' }), control]),
-    last ? null : hbox({ w: 520, pad: [0, 12] }, [[rect(496, 1, 'Separator'), { fillW: true }]]),
-  ]);
-  const list = [{ props: { Type: 'Group' }, build: () =>
-    vbox({ component: true, gap: 6 }, [
-      text('Downloads', 'Subheadline', 'Label/Secondary', { weight: 'Bold', name: 'Section title' }),
-      vbox({ name: 'Group', w: 520, radius: 10, fill: 'Fill/Quaternary', stroke: 'Separator' }, [
-        row('Download new episodes', inst(switchS, { Size: 'Small', Value: 'On', State: 'Default' })),
-        row('Delete after playing', inst(switchS, { Size: 'Small', Value: 'Off', State: 'Default' })),
-        row('Keep at most', inst(stepperS, { State: 'Default' })),
-        row('New episodes go to', inst(popupS, { Type: 'Pop-up', State: 'Default' }), true),
+function formGroupNode(title, rows, { width = 520, footer, component = false } = {}) {
+  const inner = width - 20;
+  return vbox({ component, name: 'Group · ' + title, gap: 10 }, [
+    title ? hbox({ pad: [0, 10] }, [text(title, 'Headline', 'Label/Primary', { name: 'Section title' })]) : null,
+    vbox({ name: 'Group', w: width, radius: 12, fill: 'Fill/Quaternary' }, rows.map(([label, control, sub], i) => vbox({ name: 'Row', w: width, pad: [0, 10] }, [
+      hbox({ w: inner, pad: [7, 0], gap: 12, justify: 'between' }, [
+        vbox({ gap: 1, pad: [4, 0] }, [text(label, 'Body', 'Label/Primary', { name: 'Label' }), sub ? text(sub, 'Subheadline', 'Label/Secondary', { w: 340 }) : null]), control,
       ]),
-      text('Favorites and queued episodes are never deleted.', 'Subheadline', 'Label/Secondary', { name: 'Footer' }),
-    ]) }];
+      i < rows.length - 1 ? rect(inner, 1, 'Separator', { name: 'Divider' }) : null,
+    ]))),
+    footer ? hbox({ pad: [0, 10] }, [text(footer, 'Subheadline', 'Label/Secondary', { name: 'Footer', w: inner })]) : null,
+  ]);
+}
+function formSet(switchS, popupS, stepperS) {
+  const list = [{ props: { Type: 'Group' }, build: () => formGroupNode('Downloads', [
+    ['Download new episodes', inst(switchS, { Size: 'Mini', Value: 'On', State: 'Default' })],
+    ['Delete after playing', inst(switchS, { Size: 'Mini', Value: 'Off', State: 'Default' })],
+    ['Keep at most', inst(stepperS, { State: 'Default' })],
+    ['New episodes go to', inst(popupS, { Type: 'Form', State: 'Default' })],
+  ], { footer: 'Favorites and queued episodes are never deleted.', component: true }) }];
   return variants('Form group', list, { fill: 'Background/Window' });
 }
 
@@ -684,20 +725,20 @@ function buildComponents(page) {
   S.notification = notificationSet(); S.dropOverlay = dropOverlaySet(); S.dragPreview = dragPreviewSet(); S.storage = storageMeterSet(); S.popover = popoverSet();
 
   const sections = [
-    componentSection('Button', 'Push buttons in four styles and three sizes. Bordered is the default; Prominent marks the one default action in a view; Borderless sits in lists and bars; Destructive confirms something that deletes. In code: Button with .buttonStyle(.bordered / .borderedProminent / .borderless) and role: .destructive.', S.button,
-      ['One Prominent button per view at most: the action Return triggers.', 'Labels are verbs in title case: Subscribe, Add Podcast…, Try Again. An ellipsis means more input follows.', 'Disabled is 40% opacity; prefer explaining why over disabling silently.', 'Focused shows the 3-point focus ring; Pressed darkens the fill.']),
-    componentSection('Icon button', 'Symbol-only buttons. Glass is for the toolbar (macOS 26 groups toolbar items into Liquid Glass capsules). Plain is for the player bar and rows. On marks a toggle that is active, like the notes inspector.', S.iconButton,
+    componentSection('Button', 'Push buttons in four styles and three sizes. Bordered is the default; Prominent marks the one default action in a view; Borderless sits in lists and bars; Destructive is the red button of an alert that deletes something (elsewhere the system draws it as Bordered). In code: Button with .buttonStyle(.bordered / .borderedProminent / .borderless) and role: .destructive.', S.button,
+      ['One Prominent button per view at most: the action Return triggers.', 'Labels are verbs in title case: Subscribe, Add Podcast…, Try Again. An ellipsis means more input follows.', 'Disabled is 40% opacity; prefer explaining why over disabling silently.', 'Only Large buttons are capsules; Small and Regular are rounded rectangles.', 'Focused shows the 3-point focus ring; Pressed darkens the fill.']),
+    componentSection('Icon button', 'Symbol-only buttons. Glass is for the toolbar (the system groups toolbar items into Liquid Glass capsules). Plain is for the player bar and rows. On marks a toggle that is active, like the notes inspector.', S.iconButton,
       ['Always give a text label (VoiceOver) and a help tag.', 'Group related toolbar actions in one capsule; keep at most 3 per group.', 'Hit area stays 28 × 28 or larger even when the glyph is smaller.']),
     componentSection('Toolbar group', 'Related toolbar actions in one glass capsule.', S.toolbarGroup, []),
     componentSection('Segmented control', 'Switches between two to five views or filters of the same content. In code: Picker with .pickerStyle(.segmented).', S.segmented, ['Use nouns or short adjectives; keep segments equal in importance.', 'Not for actions: use buttons for those.']),
-    componentSection('Pop-up and pull-down button', 'Pop-up chooses one value from a list and shows it. Pull-down opens a menu of actions or sort orders. In code: Picker (.menu) or Menu.', S.popup, ['Pop-up labels show the current value, not the setting name.']),
+    componentSection('Pop-up and pull-down button', 'Pop-up chooses one value from a list and shows it. Pull-down opens a menu of actions or sort orders. Form is how a pop-up looks inside a grouped form. In code: Picker (.menu) or Menu.', S.popup, ['Pop-up labels show the current value, not the setting name.']),
     componentSection('Checkbox', 'Turns an option on or off in forms and settings, or shows Mixed for a group. In code: Toggle with .toggleStyle(.checkbox).', S.checkbox, ['Prefer a Switch for a setting that takes effect immediately and stands alone.']),
     componentSection('Radio button', 'Chooses one of two to five options that are all visible. In code: Picker with .pickerStyle(.radioGroup).', S.radio, []),
-    componentSection('Switch', 'Turns a setting on or off immediately. Regular in Settings rows, Small inside grouped forms, Mini in dense inspectors.', S.switch, ['The label says what is on, not what the switch does: “Download new episodes”.']),
+    componentSection('Switch', 'Turns a setting on or off immediately. Grouped forms use Mini, as the system does; Regular and Small stand alone.', S.switch, ['The label says what is on, not what the switch does: “Download new episodes”.']),
     componentSection('Stepper', 'Adjusts a number in small steps, paired with an editable field.', S.stepper, []),
     componentSection('Text field', 'Single-line input with a title above. Error shows a red edge and a message that says how to fix it.', S.textField, ['Validate on submit, not on every keystroke.', 'Error text says what to do next, not only what went wrong.']),
-    componentSection('Search field', 'Finds podcasts by name or feed address, or filters a list. In code: .searchable or NSSearchField.', S.search, ['Searching shows a small spinner in place of the clear button.', 'Escape clears the field, then leaves it.']),
-    componentSection('Slider', 'Chooses a value from a continuous range, such as volume, or from steps, such as playback speed.', S.slider, ['Show the value next to a stepped slider (1.2×).', 'Playback only seeks when the knob is released.']),
+    componentSection('Search field', 'The toolbar’s search, which filters the current list. It shrinks with the window and becomes a button when there is no room. In code: .searchable.', S.search, ['Searching shows a small spinner in place of the clear button.', 'Escape clears the field, then leaves it.']),
+    componentSection('Slider', 'Chooses a value from a continuous range, such as volume, or from steps, such as playback speed. Mini is the player bar’s scrubber.', S.slider, ['Show the value next to a stepped slider (1.2×).', 'Playback only seeks when the knob is released.']),
     componentSection('Progress', 'Determinate bars for work with a known end, spinners for short waits without one.', S.progress, ['Use a spinner only for waits under a few seconds; show a bar or text for longer work.', 'Indeterminate bars move a segment from side to side.']),
     componentSection('Download button', 'Shows and controls one episode’s download. The ring fills as it downloads; clicking it stops the download.', S.download, ['Failed opens the reason and offers Try Again.', 'Downloaded episodes play offline; the symbol stays secondary, not accent.']),
     componentSection('Badge', 'Small counts and statuses. Counts sit in the sidebar; status badges sit in rows and notes.', S.badge, ['Never use a badge for something that needs action; use a banner instead.']),
@@ -712,7 +753,7 @@ function buildComponents(page) {
     componentSection('Search result row', 'A podcast found in the directory, with its subscribe action.', S.searchResult, []),
     componentSection('Download row', 'One item in the Downloads view, with its progress and the one action that fits its state.', S.downloadRow, []),
     componentSection('Chapter row', 'One chapter in the inspector. Clicking it plays from that time.', S.chapterRow, []),
-    componentSection('Player bar', 'Along the bottom of the content area while an episode is loaded. Scrubbing shows the knob; Buffering replaces the remaining time with a spinner; Error says what failed and offers to try again.', S.playerBar,
+    componentSection('Player bar', 'Along the bottom of the window, right of the sidebar, while an episode is loaded; it runs under the notes. Buffering replaces the remaining time with a spinner; Error says what failed and offers to try again.', S.playerBar,
       ['Times use monospaced digits.', 'Play/Pause is the largest control and answers to Space anywhere in the window.', 'Speed shows its value; AirPlay uses the system route picker.'], { stack: true }),
     componentSection('Menu item', 'Rows of menus and context menus. Shortcuts align right in Label/Secondary.', S.menuItem, []),
     componentSection('Menu', 'An episode’s context menu, built from Menu item instances. The same commands appear in the menu bar with the same shortcuts.', S.menu, ['Group commands by kind: play, state, download, info.', 'Every context-menu command also exists in the main menu.']),
@@ -721,7 +762,7 @@ function buildComponents(page) {
     componentSection('Empty state', 'What a view shows when it has nothing to list. In code: ContentUnavailableView.', S.empty, ['Say what belongs here and how to get it, in one sentence.', 'Offer an action only when there is one obvious next step.']),
     componentSection('Banner', 'Non-blocking news at the top of a list: refresh failures, paused downloads, catch-up after sleep.', S.banner, ['One banner at a time; the newest replaces the older one.', 'Errors stay until dismissed or fixed; information disappears after the next action.']),
     componentSection('Window controls', 'Close, minimize and zoom. Gray in a background window; symbols appear on hover.', S.windowControls, []),
-    componentSection('Toolbar', 'The window’s title area: the current place and a summary, then glass groups of actions. In code: .navigationTitle, .navigationSubtitle and .toolbar.', S.toolbar, []),
+    componentSection('Toolbar', 'The window’s title area: the current place and a summary, then glass groups of actions and search. A menu and a toggle each get their own capsule. In code: .navigationTitle, .navigationSubtitle and .toolbar.', S.toolbar, []),
     componentSection('Form group', 'Settings in a grouped form, built from Switch, Stepper and Pop-up instances. In code: Form with .formStyle(.grouped).', S.form, ['Section title above, explanation below the group.', 'Settings apply immediately; no Save button.']),
     componentSection('Key cap', 'Keyboard shortcuts in help, onboarding and empty states.', S.keycap, []),
     componentSection('Skeleton', 'Placeholder shapes while content loads for the first time: a new podcast’s episodes, the Subscriptions grid, notes.', S.skeleton,

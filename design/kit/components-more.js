@@ -6,7 +6,7 @@ function skeleton(type, width = 760) {
     rect(40, 40, 'Fill/Secondary', { radius: 5 }), vbox({ gap: 6 }, [bar(300), bar(170, 8, 'Fill/Tertiary')]), spacer(), bar(44, 8, 'Fill/Tertiary'),
   ]);
   if (type === 'Podcast tile') return vbox({ name: 'Skeleton tile', w: 176, pad: 8, gap: 8 }, [rect(160, 160, 'Fill/Secondary', { radius: 20 }), bar(120), bar(60, 8, 'Fill/Tertiary')]);
-  if (type === 'Sidebar item') return hbox({ name: 'Skeleton item', w: 220, h: 28, pad: [0, 18], gap: 8 }, [rect(20, 20, 'Fill/Secondary', { radius: 3 }), bar(100, 8)]);
+  if (type === 'Sidebar item') return hbox({ name: 'Skeleton item', w: 220, h: 32, pad: [0, 16], gap: 8 }, [rect(20, 20, 'Fill/Secondary', { radius: 3 }), bar(100, 8)]);
   return vbox({ name: 'Skeleton notes', w: 268, gap: 8 }, [bar(268, 8), bar(240, 8), bar(250, 8), bar(140, 8)]);
 }
 function skeletonSet() {
@@ -22,12 +22,12 @@ function loadingViewSet() {
   const types = {
     'Inline': () => hbox({ component: true, gap: 8, pad: [10, 0] }, [spinner(16), text('Loading episodes…', 'Body', 'Label/Secondary', { name: 'Label' })]),
     'Centered': () => vbox({ component: true, w: 320, gap: 10, align: 'center', pad: [24, 0] }, [spinner(32), text('Loading Planet Money…', 'Body', 'Label/Secondary', { name: 'Label' })]),
-    'Load more': () => hbox({ component: true, w: 760, h: 44, justify: 'center', gap: 8 }, [spinner(12), text('Loading older episodes…', 'Subheadline', 'Label/Secondary', { name: 'Label' })]),
+    'Load more': () => hbox({ component: true, w: 760, h: 44, justify: 'center', gap: 8 }, [spinner(10), text('Loading older episodes…', 'Subheadline', 'Label/Secondary', { name: 'Label' })]),
     'Progress panel': () => vbox({ component: true, w: 420, pad: 20, gap: 10, radius: 16, fill: 'Background/Window', effects: [shadow(12, 40, 0.3)] }, [
       text('Importing Subscriptions', 'Headline', 'Label/Primary', { name: 'Title' }),
-      box({ name: 'Bar', w: 380, h: 6, radius: 3, fill: 'Control/Track', clip: true }, [[rect(190, 6, 'Accent', { radius: 3 }), { abs: [0, 0] }]]),
+      progressBar(380, 0.5),
       hbox({ w: 380, justify: 'between' }, [text('12 of 24 podcasts', 'Subheadline', 'Label/Secondary', { name: 'Detail' }), text('Planet Money', 'Subheadline', 'Label/Secondary')]),
-      hbox({ w: 380, justify: 'end' }, [hbox({ h: 24, pad: [0, 12], radius: 12, fill: 'Control/Background' }, [text('Stop', 'Body')])]),
+      hbox({ w: 380, justify: 'end' }, [pill('Stop')]),
     ]),
   };
   const list = Object.entries(types).map(([type, build]) => ({ props: { Type: type }, build }));
@@ -37,7 +37,7 @@ function loadingViewSet() {
 function importRow({ state, title = 'Planet Money', seed = 0, label = 'PM', component = false, width = 380 }) {
   const trail = {
     Waiting: () => text('Waiting', 'Subheadline', 'Label/Secondary'),
-    Adding: () => spinner(12),
+    Adding: () => spinner(10),
     Added: () => hbox({ gap: 4 }, [icon('checkmark', 10, 'Status/Success', 12), text('Added', 'Subheadline', 'Label/Secondary')]),
     Failed: () => hbox({ gap: 4 }, [icon('exclamationmark.circle', 10, 'Status/Error', 12), text('Can’t reach feed', 'Subheadline', 'Label/Primary')]),
   }[state]();
@@ -62,11 +62,11 @@ function miniPlayer(state, component = false) {
   const empty = state === 'Nothing playing';
   return vbox({ component, name: 'Mini player', w: 300, pad: 14, gap: 12, radius: 14, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(10, 30, 0.25)] }, empty ? [
     hbox({ gap: 10 }, [box({ w: 48, h: 48, radius: 6, fill: 'Fill/Secondary', dir: 'h', justify: 'center', align: 'center' }, [icon('antenna.radiowaves.left.and.right', 18, 'Label/Tertiary', 24)]), vbox({ gap: 2 }, [text('Nothing Playing', 'Body Emphasized'), text('8 episodes in the queue', 'Subheadline', 'Label/Secondary')])]),
-    hbox({ w: 272, gap: 8 }, [[hbox({ h: 24, radius: 12, justify: 'center', fill: 'Accent' }, [text('Play Queue', 'Body', 'Label/On accent', { weight: 'Medium' })]), { grow: 1 }], [hbox({ h: 24, radius: 12, justify: 'center', fill: 'Control/Background' }, [text('Open MacAntPod', 'Body')]), { grow: 1 }]]),
+    hbox({ w: 272, gap: 8 }, [[hbox({ h: 24, radius: 6, justify: 'center', fill: 'Accent' }, [text('Play Queue', 'Body', 'Label/On accent')]), { grow: 1 }], [hbox({ h: 24, radius: 6, justify: 'center', fill: 'Control/Background' }, [text('Open MacAntPod', 'Body')]), { grow: 1 }]]),
   ] : [
     hbox({ gap: 10 }, [artImage(48, 0, 'PM'), vbox({ gap: 2 }, [text('Why prices feel higher', 'Body Emphasized', 'Label/Primary', { truncate: 200 }), text('Planet Money', 'Subheadline', 'Label/Secondary')])]),
     vbox({ gap: 4 }, [
-      box({ w: 272, h: 4, radius: 2, fill: 'Control/Track', clip: true }, [[rect(88, 4, 'Label/Secondary', { radius: 2 }), { abs: [0, 0] }]]),
+      slider(272, 0.32, { size: 'Mini' }),
       hbox({ w: 272, justify: 'between' }, [text('12:04', 'Caption 1', 'Label/Secondary'), text('-25:31', 'Caption 1', 'Label/Secondary')]),
     ]),
     hbox({ w: 272, justify: 'center', gap: 24 }, [icon('gobackward.15', 16, 'Label/Primary', 24), icon(state === 'Playing' ? 'pause.fill' : 'play.fill', 24, 'Label/Primary', 32), icon('goforward.30', 16, 'Label/Primary', 24)]),
@@ -129,8 +129,8 @@ function popoverFrame(title, content, component = false, w = 280) {
 function speedPopover(component = false) {
   return popoverFrame('Playback Speed', [
     hbox({ w: 248, justify: 'between' }, [text('1.2×', 'Title 2', 'Label/Primary', { weight: 'Semibold' }), text('Saves 6 min', 'Subheadline', 'Label/Secondary')]),
-    box({ w: 248, h: 28 }, [[rect(248, 4, 'Control/Track', { radius: 2 }), { abs: [0, 8] }], [rect(70, 4, 'Accent', { radius: 2 }), { abs: [0, 8] }], [box({ w: 20, h: 20, radius: 10, fill: 'Control/Knob', stroke: 'Control/Border', effects: [shadow(1, 3, 0.3)] }), { abs: [60, 0] }],
-      ...[0, 1, 2, 3, 4, 5, 6].map((i) => [rect(1, 5, 'Label/Tertiary'), { abs: [Math.round(9 + 230 * i / 6), 23] }])]),
+    box({ w: 248, h: 18 }, [[slider(248, 2 / 6), { abs: [0, 0] }],
+      ...[0, 1, 3, 4, 5, 6].map((i) => [circle(2, 'Label/Tertiary', { name: 'Tick' }), { abs: [Math.round(9 + 228 * i / 6), 14] }])]),
     hbox({ gap: 6 }, [inst(COMPONENT_SETS.checkbox, { Value: 'Off', State: 'Default' })]),
   ], component);
 }

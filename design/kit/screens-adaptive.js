@@ -4,7 +4,7 @@ const MENU_BAR_H = 37, DOCK_H = 70;
 
 function windowSketch(w, h, scale, label) {
   return box({ name: 'Window sketch', w: Math.round(w * scale), h: Math.round(h * scale), radius: 6, fill: 'Background/Content', stroke: 'Separator', effects: [shadow(2, 8, 0.15)], clip: true }, [
-    [rect(Math.round(220 * scale), Math.round(h * scale) - 4, 'Background/Sidebar', { radius: 4 }), { abs: [2, 2] }],
+    [rect(Math.round(220 * scale), Math.round(h * scale), 'Background/Sidebar'), { abs: [0, 0] }],
     [vbox({ w: Math.round(w * scale), h: Math.round(h * scale), align: 'center', justify: 'center' }, [text(label, 'Caption 1', 'Label/Secondary', { align: 'CENTER' })]), { abs: [0, 0] }],
   ]);
 }
@@ -51,7 +51,7 @@ function rulesTable() {
     ['Episode rows', 'Regular 600+: everything. Compact 420–599: drop the queue symbol and download percentage; “Download failed” becomes “Failed”. Narrow below 420: the duration joins the subtitle. Title and play button always stay.'],
     ['Text', 'One line per field with the ending truncated, and the full text in a tooltip and in Notes. Web addresses truncate in the middle. Text never shrinks to fit.'],
     ['Player bar', 'Regular 760+: everything. Compact 600–759: the sleep timer moves into More (…). Narrow below 600: the artwork hides and speed moves into More too. Below 420 the skip buttons go (keyboard and media keys still skip). The scrubber shrinks but never goes.'],
-    ['Toolbar', 'Items that don’t fit move into the » overflow menu, lowest priority first: sort, lock, refresh, notes. Search and Add stay.'],
+    ['Toolbar', 'Search shrinks first, then becomes a button. If that isn’t enough, Refresh, Add and Notes move into the » menu together, as the system does; Sort, Lock and search stay.'],
     ['Grids', 'Podcast tiles are 150–200 pt. Wider windows add columns instead of growing tiles.'],
     ['Fixed sizes', 'Sheets and alerts fit inside the 500 × 400 minimum. Settings has a fixed width and its height follows the tab.'],
   ];
@@ -64,10 +64,10 @@ function densityRows(widths) {
   const statuses = [['Unplayed', true], ['In progress', false], ['Downloading', true], ['Failed', false], ['Played', false]];
   return vbox({ gap: 24 }, widths.map((w) => vbox({ gap: 8 }, [
     text(`${rowDensity(w)} · ${w} pt`, 'Headline', 'Doc/Text'),
-    vbox({ name: 'List', w, radius: 10, fill: 'Background/Content', stroke: 'Separator', pad: [4, 0], clip: true }, statuses.map(([st, q], i) => {
+    vbox({ name: 'List', w, radius: 10, fill: 'Background/Content', stroke: 'Separator', pad: [4, 0], clip: true }, joinRows(statuses.map(([st, q], i) => {
       const [title, podcast, seed, label] = EPISODES[i];
       return episodeRow({ state: 'Default', status: st, queued: q, title, podcast, seed, label, component: false, width: w });
-    })),
+    }))),
   ])));
 }
 function densityPlayers(widths) {
@@ -78,22 +78,21 @@ function densityPlayers(widths) {
 }
 function overflowMenu() {
   const item = (label, shortcut) => setTexts(inst(COMPONENT_SETS.menuItem, { Type: 'Plain', State: 'Default' }), { Label: label, Shortcut: shortcut });
-  return vbox({ name: 'Overflow menu', pad: 5, radius: 12, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(8, 24, 0.2)] }, [item('Sort', ''), item('Lock Queue', ''), item('Refresh All', '⌘R'), item('Show Notes', '⌥⌘I')]);
+  return vbox({ name: 'Overflow menu', pad: 5, radius: 12, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(8, 24, 0.2)] }, [item('Refresh All', '⌘R'), item('Add Podcast…', '⌘N'), item('Show Notes', '⌃⌘I')]);
 }
 function toolbarDemo() {
-  return vbox({ gap: 16 }, [
-    vbox({ gap: 6 }, [text('760 pt · everything fits', 'Headline', 'Doc/Text'), box({ w: 760, h: 52, radius: 10, fill: 'Background/Content', stroke: 'Separator', clip: true }, [[toolbarBar({ title: 'Queue', subtitle: '8 episodes · 4 h 12 min', state: 'With sort', width: 760 }), { abs: [0, 0] }]])]),
-    vbox({ gap: 6 }, [text('380 pt · sort, lock, refresh and notes in the overflow menu', 'Headline', 'Doc/Text'), box({ name: 'Narrow toolbar', w: 380, h: 200, radius: 10, fill: 'Background/Content', stroke: 'Separator', clip: true }, [
-      [toolbarOverflow({ width: 380 }), { abs: [0, 0] }],
-      [overflowMenu(), { abs: [120, 46] }],
-    ])]),
-  ]);
+  const demo = (width, note, menu) => vbox({ gap: 6 }, [text(`${width} pt · ${note}`, 'Headline', 'Doc/Text'),
+    box({ name: 'Toolbar', w: width, h: menu ? 150 : 52, radius: 10, fill: 'Background/Content', stroke: 'Separator', clip: true }, [
+      [toolbarBar({ title: 'Queue', subtitle: '8 episodes · 4 h 12 min', state: 'With sort', width }), { abs: [0, 0] }],
+      menu ? [overflowMenu(), { abs: [width - 296, 46] }] : null,
+    ].filter(Boolean))]);
+  return vbox({ gap: 16 }, [demo(880, 'everything fits'), demo(600, 'search shrinks'), demo(460, 'search becomes a button'), demo(380, 'Refresh, Add and Notes move into the » menu', true)]);
 }
 
 function buildScreensAdaptive(page) {
   const LONG = 'The surprisingly long and winding history of how the humble shipping container quietly changed the entire world economy';
   const inbox = inboxContent();
-  const longRow = (w) => [dateHeader(w, 'Today'), row(1, 'Unplayed', 'Default', w), episodeRow({ state: 'Selected', status: 'Unplayed', title: LONG, podcast: 'Planet Money', seed: 0, label: 'PM', component: false, width: w, queued: false }), ...episodes(w, [[2], [3], [4, 'Downloaded'], [5]])];
+  const longRow = (w) => [dateHeader(w, 'Today'), ...joinRows([row(1, 'Unplayed', 'Default', w), episodeRow({ state: 'Selected', status: 'Unplayed', title: LONG, podcast: 'Planet Money', seed: 0, label: 'PM', component: false, width: w, queued: false }), ...[[2], [3], [4, 'Downloaded'], [5]].map(([i, st = 'Unplayed']) => row(i, st, 'Default', w))])];
   const tip = () => hbox({ name: 'Tooltip', pad: [3, 7], radius: 5, fill: 'Background/Tooltip', stroke: 'Separator', effects: [shadow(2, 6, 0.15)] }, [text(LONG, 'Callout', 'Label/Primary', { w: 320 })]);
   const pairs = [
     both((m) => section('5.0  Rules', 'Every size rule in one place. Sizes are in points, so the same rules cover window resizing, tiling and display density.', [rulesTable()], [], m)),
@@ -102,22 +101,22 @@ function buildScreensAdaptive(page) {
     screen('5.2', 'Half-screen tiling at Larger Text', 'The smallest real case: a tiled window on the smallest density.', () => tilingDiagram()),
     screen('5.3', 'Wide · 1280 × 800, notes open', 'Sidebar, list and notes side by side.', (m) => appWindow(m, { width: 1280, height: 800, player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
     screen('5.4', 'Regular · 1000 × 680', 'Sidebar and list, notes closed.', (m) => appWindow(m, { width: 1000, height: 680, player: 'Playing', content: inbox })),
-    screen('5.5', 'Regular · 1000 × 680, notes open', 'Notes take room from the list, which drops to Compact rows; the player drops to Narrow.', (m) => appWindow(m, { width: 1000, height: 680, player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
+    screen('5.5', 'Regular · 1000 × 680, notes open', 'Notes take room from the list, which drops to Compact rows. The player runs under both, so it stays Regular.', (m) => appWindow(m, { width: 1000, height: 680, player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
     screen('5.6', 'Compact · 720 × 600', 'The listener hid the sidebar to make room. The rows stay Regular; the sleep timer moves into More.', (m) => appWindow(m, { width: 720, height: 600, collapsed: true, player: 'Sleep timer', content: inbox })),
     screen('5.7', 'Compact · sidebar shown again', 'The sidebar button or ⌃⌘S puts the sidebar back beside the list, never over it. If the columns need more room, the window widens.', (m) => appWindow(m, { width: 720, height: 600, player: 'Playing', content: inbox })),
-    screen('5.8', 'Minimum · 500 × 400', 'The smallest window: Compact rows, a Narrow player, and the toolbar overflow menu.', (m) => appWindow(m, { width: 500, height: 400, collapsed: true, overflow: true, title: 'Inbox', player: 'Playing', content: inbox })),
-    screen('5.9', 'Minimum with notes open · 600 × 480', 'The list keeps 320 points or more beside 280-point notes, so opening notes widens a minimum window to 600. Rows go Narrow: the duration joins the subtitle.', (m) => appWindow(m, { width: 600, height: 480, collapsed: true, overflow: true, title: 'Inbox', player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
+    screen('5.8', 'Minimum · 500 × 400', 'The smallest window: Compact rows, a Narrow player, and search as a button.', (m) => appWindow(m, { width: 500, height: 400, collapsed: true, title: 'Inbox', player: 'Playing', content: inbox })),
+    screen('5.9', 'Minimum with notes open · 600 × 480', 'The list keeps 320 points or more beside 280-point notes, so opening notes widens a minimum window to 600. Rows go Narrow: the duration joins the subtitle.', (m) => appWindow(m, { width: 600, height: 480, collapsed: true, title: 'Inbox', player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
     screen('5.10', 'Episode rows at three widths', 'The same five episodes as Regular, Compact and Narrow rows.', () => densityRows([640, 480, 340]),
       ['Status symbols keep their VoiceOver labels when the words around them go.', 'Rows keep one height at every width, so the list doesn’t jump while resizing.']),
     screen('5.11', 'Player bar at four widths', 'What moves into More (…) as the bar narrows.', () => densityPlayers([[900, 'Playing'], [680, 'Sleep timer'], [480, 'Playing'], [360, 'Playing']]),
       ['More (…) holds the sleep timer, and speed when Narrow. A running sleep timer still shows in the menu bar mini player.', 'Play/pause, the title and the scrubber are never removed.']),
-    screen('5.12', 'Toolbar overflow', 'Items that don’t fit go into the » menu, lowest priority first.', () => toolbarDemo()),
+    screen('5.12', 'Toolbar overflow', 'What the toolbar gives up as it narrows.', () => toolbarDemo()),
     screen('5.13', 'Subscriptions at minimum and wide', 'Tiles stay 150–200 points; the number of columns follows the width.', (m) => vbox({ gap: 24 }, [
-      appWindow(m, { width: 500, height: 520, collapsed: true, overflow: true, selected: 'Subscriptions', title: 'Subscriptions', subtitle: '11 podcasts', content: subscriptionGrid }),
+      appWindow(m, { width: 500, height: 520, collapsed: true, selected: 'Subscriptions', title: 'Subscriptions', subtitle: '11 podcasts', content: subscriptionGrid }),
       appWindow(m, { width: 1280, height: 640, selected: 'Subscriptions', title: 'Subscriptions', subtitle: '11 podcasts', player: 'Playing', content: subscriptionGrid }),
     ])),
-    screen('5.14', 'Podcast at minimum', 'Below 600 points the artwork shrinks and the description is clamped to two lines with More.', (m) => appWindow(m, { width: 520, height: 560, collapsed: true, overflow: true, selected: 'Planet Money', title: 'Planet Money', subtitle: '355 episodes', player: 'Playing', content: (w) => [podcastHeader(w, { title: 'Planet Money', seed: 0, label: 'PM', longDesc: true, desc: 'The economy, explained, with stories and surprises. Every episode takes one idea and follows it all the way down, from the people it affects to the numbers behind it.' }), ...podcastRows(w, [[0, 'In progress'], [4, 'Unplayed'], [0, 'Downloaded'], [4, 'Played']])] })),
-    screen('5.15', 'Long titles', 'A title that doesn’t fit ends with “…”; hovering shows it in full, and Notes shows it wrapped.', (m) => appWindow(m, { width: 1000, height: 560, player: 'Playing', content: longRow, overlay: [[tip(), 360, 204]] })),
+    screen('5.14', 'Podcast at minimum', 'Below 600 points the artwork shrinks and the description is clamped to two lines with More.', (m) => appWindow(m, { width: 520, height: 560, collapsed: true, selected: 'Planet Money', title: 'Planet Money', subtitle: '355 episodes', player: 'Playing', content: (w) => [podcastHeader(w, { title: 'Planet Money', seed: 0, label: 'PM', longDesc: true, desc: 'The economy, explained, with stories and surprises. Every episode takes one idea and follows it all the way down, from the people it affects to the numbers behind it.' }), ...podcastRows(w, [[0, 'In progress'], [4, 'Unplayed'], [0, 'Downloaded'], [4, 'Played']])] })),
+    screen('5.15', 'Long titles', 'A title that doesn’t fit ends with “…”; hovering shows it in full, and Notes shows it wrapped.', (m) => appWindow(m, { width: 1000, height: 560, player: 'Playing', content: longRow, overlay: [[tip(), 344, 210]] })),
   ];
   placePairs(page, pairs, { title: 'Screens · Adaptive', subtitle: 'How the window behaves when it is resized, tiled, or shown at another display density.', index: '5.0 Rules · 5.1 Display density · 5.2 Tiling · 5.3 Wide · 5.4–5.5 Regular · 5.6–5.7 Compact · 5.8–5.9 Minimum · 5.10 Rows · 5.11 Player bar · 5.12 Toolbar · 5.13 Grid · 5.14 Podcast · 5.15 Long titles' });
 }

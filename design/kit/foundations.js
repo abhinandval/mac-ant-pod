@@ -15,7 +15,8 @@ function coverFrame(mode) {
       ]),
       vbox({ gap: 4 }, [
         text('MacAntPod', 'Large Title', 'Doc/Text', { weight: 'Bold' }),
-        text('UI Kit · version 0.1 · 29 December 2026', 'Title 3', 'Doc/Muted'),
+        text('UI Kit · version 0.2 · 29 December 2026', 'Title 3', 'Doc/Muted'),
+        text('Drawn as macOS 27. On macOS 26 the system draws its own controls, which look slightly different.', 'Body', 'Doc/Muted'),
       ]),
     ]),
     text('One source for every screen of MacAntPod. Build designs from these tokens and components, and the Swift code from the matching system controls, so the app keeps one look.', 'Title 2', 'Doc/Text', { w: 900 }),
@@ -36,7 +37,7 @@ function coverFrame(mode) {
     ]),
     vbox({ name: 'References', gap: 6 }, [
       text('References', 'Title 3', 'Doc/Text', { weight: 'Semibold' }),
-      text('Apple Human Interface Guidelines (macOS) · Apple Design Resources for macOS 26 · SF Symbols 7 · Apple Podcasts for Mac (layout reference) · docs/PRD.md and CONTRIBUTING.md', 'Body', 'Doc/Muted', { w: 1100 }),
+      text('Apple Human Interface Guidelines (macOS) · the system controls of macOS 27, measured in the running app · SF Symbols 7 · Apple Podcasts for Mac (layout reference) · docs/PRD.md and CONTRIBUTING.md', 'Body', 'Doc/Muted', { w: 1100 }),
       text('SF Symbols and the system font are Apple’s, licensed for mockups of apps on Apple platforms. Don’t reuse them outside this project’s designs.', 'Callout', 'Doc/Muted', { w: 1100 }),
     ]),
   ]);
@@ -137,8 +138,8 @@ function materialSection(mode) {
     return box({ name: mode, mode, w: 1328, h: 260, radius: 16, clip: true, fill: 'Background/Window' }, [
       [box({ name: 'Backdrop', w: 1328, h: 260, fills: [{ type: 'GRADIENT_LINEAR', gradientTransform: [[1, 0, 0], [0, 1, 0]], gradientStops: [{ position: 0, color: rgba('FF9F0A', mode === 'dark' ? 0.5 : 0.8) }, { position: 0.5, color: rgba('BF5AF2', mode === 'dark' ? 0.5 : 0.8) }, { position: 1, color: rgba('0A84FF', mode === 'dark' ? 0.5 : 0.8) }] }] }), { abs: [0, 0] }],
       [hbox({ gap: 24, pad: 32, align: 'center' }, [
-        card('Window', 'Background/Window', [shadow(12, 40, 0.3)], 26, 'Window shadow, radius 26'),
-        card('Sidebar', 'Background/Sidebar', [blur(40)], 16, 'Translucent glass, floats inside the window'),
+        card('Window', 'Background/Window', [shadow(12, 40, 0.3)], 17, 'Window shadow, radius 17'),
+        card('Sidebar', 'Background/Sidebar', [blur(40)], 0, 'Sidebar and notes, edge to edge'),
         card('Bar', 'Background/Bar', [blur(30)], 12, 'Player bar and toolbars'),
         card('Menu / popover', 'Background/Menu', [blur(30), shadow(8, 24, 0.2)], 12, 'Menus, popovers, the mini player'),
         card('Glass control', 'Background/Glass', [blur(20), shadow(2, 8, 0.12)], 60, 'Toolbar item groups'),
@@ -147,7 +148,7 @@ function materialSection(mode) {
   };
   return section(
     'Materials and elevation',
-    'macOS 26 uses Liquid Glass for the sidebar, toolbars and controls that float over content, and the classic materials for bars and menus. Elevation is shown with a material and a shadow, never with a solid color alone.',
+    'macOS 27 uses Liquid Glass for toolbar items, the sidebar material for the sidebar and notes, and the classic materials for bars and menus. Elevation is shown with a material and a shadow, never with a solid color alone.',
     mat(mode),
     [
       'Use the system materials in code (.background(.bar), .glassEffect(), menus and popovers) rather than drawing translucency.',
@@ -202,19 +203,19 @@ function iconSection(mode) {
 function layoutSection(mode) {
   const W = 1100, H = 640;
   const spec = (label, w, h, x, y, f) => [vbox({ name: label, w, h, fill: f, align: 'center', justify: 'center', gap: 2, stroke: 'Doc/Spec', strokeWeight: 1 }, [text(label, 'Body Emphasized'), text(`${w} × ${h}`, 'Caption 1', 'Label/Secondary')]), { abs: [x, y] }];
-  const win = box({ name: 'Window anatomy', mode, w: W, h: H, radius: 26, clip: true, fill: 'Background/Content', effects: [shadow(12, 40, 0.25)] }, [
+  const win = box({ name: 'Window anatomy', mode, w: W, h: H, radius: 17, clip: true, fill: 'Background/Content', effects: [shadow(12, 40, 0.25)] }, [
     spec('Sidebar · 220 (min 180)', 220, H, 0, 0, 'Background/Sidebar'),
-    spec('Toolbar · 52', W - 220 - 300, 52, 220, 0, 'Background/Window'),
-    spec('Content list', W - 220 - 300, H - 52 - 60, 220, 52, 'Background/Content'),
-    spec('Player bar · 60', W - 220 - 300, 60, 220, H - 60, 'Background/Bar'),
-    spec('Inspector · 300 (220–500)', 300, H, W - 300, 0, 'Background/Window'),
+    spec('Toolbar · 52', W - 220, 52, 220, 0, 'Background/Toolbar'),
+    spec('Content list', W - 220 - 280, H - 52 - 60, 220, 52, 'Background/Content'),
+    spec('Player bar · 60', W - 220, 60, 220, H - 60, 'Background/Bar'),
+    spec('Inspector · 280 (260–400)', 280, H - 52 - 60, W - 280, 52, 'Background/Sidebar'),
   ]);
   return section(
     'Layout',
-    'One main window: a sidebar for places and podcasts, a content list, an optional inspector for notes and chapters, and the player bar along the bottom of the content. Minimum size 640 × 400; default 1100 × 720.',
+    'One main window: a sidebar for places and podcasts, a content list, an optional inspector for notes and chapters, and the player bar along the bottom, under both the list and the inspector. Minimum size 500 × 400; default 1100 × 720.',
     win,
     [
-      'The sidebar holds places (Inbox, Queue, Episodes, Downloads) then Subscriptions. It collapses below 800 points of window width.',
+      'The sidebar holds places (Inbox, Queue, Episodes, Downloads) then Subscriptions. The listener hides it to narrow the window below 760 points.',
       'Content rows are 56 points with 40-point artwork, or 28 points in podcast lists without artwork.',
       'The inspector opens from the toolbar (sidebar.trailing) and remembers whether it was open.',
       'The player bar appears only while an episode is loaded; playback continues when the window closes.',
@@ -233,7 +234,7 @@ function a11ySection(mode) {
       vbox({ name: 'Focus', gap: 12 }, [
         text('Keyboard focus', 'Title 3', 'Doc/Text', { weight: 'Semibold' }),
         hbox({ gap: 16, pad: 24, fill: 'Background/Window', radius: 12, mode }, [
-          hbox({ h: 24, pad: [0, 12], radius: 12, fill: 'Control/Background', ...focusRing() }, [text('Focused button', 'Body')]),
+          hbox({ h: 24, pad: [0, 12], radius: 6, fill: 'Control/Background', ...focusRing() }, [text('Focused button', 'Body')]),
           hbox({ w: 160, h: 24, pad: [0, 8], radius: 6, fill: 'Background/Content', ...focusRing() }, [text('Focused field', 'Body', 'Label/Placeholder')]),
         ]),
         text('A 3-point ring in Focus/Ring outside the control. Lists show focus as the accent selection instead.', 'Callout', 'Doc/Muted', { w: 420 }),
@@ -244,7 +245,7 @@ function a11ySection(mode) {
         pair('Label/Secondary', 'Background/Content', 'Secondary label on content', '3.9:1 light · 5.9:1 dark · supporting text only'),
         pair('Label/On accent', 'Accent', 'White on accent', '4.0:1 light · 3.7:1 dark · 13 pt and larger'),
         pair('System/Red', 'Background/Content', 'Red on content', '3.6:1 light · always with a symbol'),
-        text('These are macOS’s own semantic colors. A few fall below WCAG AA (4.5:1) for small text: Label/Secondary (3.9:1 in light mode), placeholder text, accent text and links, and the red of destructive menu items. The app keeps them because they are the system’s, and Increase Contrast raises them. So never carry essential information in them alone: pair it with Label/Primary text or a symbol.', 'Callout', 'Doc/Muted', { w: 420 }),
+        text('These are macOS’s own semantic colors. A few fall below WCAG AA (4.5:1) for small text: Label/Secondary (3.9:1 in light mode), placeholder text, accent text and links, the red of destructive buttons and menu items, and sidebar section titles (2.5:1). The app keeps them because they are the system’s, and Increase Contrast raises them. So never carry essential information in them alone: pair it with Label/Primary text or a symbol.', 'Callout', 'Doc/Muted', { w: 420 }),
       ]),
       vbox({ name: 'Targets', gap: 12 }, [
         text('Targets and labels', 'Title 3', 'Doc/Text', { weight: 'Semibold' }),

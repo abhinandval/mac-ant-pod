@@ -2,56 +2,59 @@
 const WIN_W = 1100, WIN_H = 700, SIDEBAR_W = 220, INSPECTOR_W = 280;
 const PODCASTS = [['Hidden Brain', '2', 2, 'HI'], ['Planet Money', '5', 0, 'PM'], ['Radiolab', '1', 5, 'RL'], ['Syntax', '', 3, 'SY'], ['The Daily', '12', 1, 'TD']];
 
-function sidebar({ selected = 'Inbox', h = WIN_H - 16, podcasts = PODCASTS, states = {}, counts = {}, dropTarget = false, inactive = false } = {}) {
+function sidebar({ selected = 'Inbox', h = WIN_H, podcasts = PODCASTS, states = {}, counts = {}, dropTarget = false, inactive = false } = {}) {
   const place = (title, sym, count) => sidebarRow({ type: 'Place', state: selected === title ? 'Selected' : 'Default', title, sym, count: counts[title] ?? count });
   const items = [
     place('Inbox', 'tray', '20'), place('Queue', 'list.number', '8'), place('All Episodes', 'waveform', ''),
     place('Favorites', 'star', ''), place('History', 'clock.arrow.circlepath', ''), place('Downloads', 'arrow.down.circle', '3'), place('Subscriptions', 'square.grid.2x2', ''),
-    box({ name: 'Gap', w: 220, h: 8 }),
-    podcasts.length || dropTarget ? hbox({ name: 'Header', w: 220, h: 28, pad: [0, 18], justify: 'between' }, [text('Podcasts', 'Subheadline', 'Label/Secondary', { weight: 'Bold' })]) : null,
+    podcasts.length || dropTarget ? sidebarHeader('Podcasts') : null,
     ...podcasts.map(([t, c, seed, label]) => sidebarRow({ type: 'Podcast', state: selected === t ? 'Selected' : states[t] || (t === 'Syntax' ? 'Error' : 'Default'), title: t, count: c, seed, label })),
-    dropTarget ? hbox({ w: 220, pad: [0, 10] }, [hbox({ name: 'Drop target', w: 200, h: 28, radius: 8, fill: 'Accent subtle', stroke: 'Accent', strokeWeight: 2, justify: 'center' }, [text('Drop OPML to import', 'Subheadline', 'Label/Primary')])]) : null,
+    dropTarget ? hbox({ w: 220, pad: [0, 10] }, [hbox({ name: 'Drop target', w: 200, h: 32, radius: 8, fill: 'Accent subtle', stroke: 'Accent', strokeWeight: 2, justify: 'center' }, [text('Drop OPML to import', 'Subheadline', 'Label/Primary')])]) : null,
   ];
-  return vbox({ name: 'Sidebar', w: SIDEBAR_W, h, pad: [48, 0, 0, 0], radius: 18, fill: 'Background/Sidebar', effects: [blur(40), shadow(2, 12, 0.08)] }, [
-    [inst(COMPONENT_SETS.windowControls, { State: inactive ? 'Inactive' : 'Active' }), { abs: [18, 18] }],
+  return vbox({ name: 'Sidebar', w: SIDEBAR_W, h, pad: [52, 0, 0, 0], fill: 'Background/Sidebar', effects: [blur(40)] }, [
+    [rect(1, h, 'Separator', { name: 'Divider' }), { abs: [SIDEBAR_W - 1, 0] }],
+    [inst(COMPONENT_SETS.windowControls, { State: inactive ? 'Inactive' : 'Active' }), { abs: [19, 19] }],
+    [glassGroup([{ sym: 'sidebar.leading' }]), { abs: [176, 8] }],
     ...items,
   ]);
 }
 
-// The main window. `content(w, h)` returns the nodes of the content area.
+// The main window. `content(w, h)` returns the nodes of the list. The toolbar and the player bar span the list and the notes.
 function appWindow(mode, o = {}) {
-  const insW = o.inspector ? INSPECTOR_W : 0;
-  const cx = o.collapsed ? 0 : SIDEBAR_W + 16;
-  const W = o.width || WIN_W;
-  const H = o.height || WIN_H;
-  const cw = W - cx - insW;
-  const ch = H - 52 - (o.player ? 60 : 0);
-  const win = box({ name: 'Window', mode, w: W, h: H, radius: 26, clip: true, fill: 'Background/Content', stroke: 'Separator', effects: [shadow(20, 60, 0.3)] });
+  const W = o.width || WIN_W, H = o.height || WIN_H;
+  const cx = o.collapsed ? 0 : SIDEBAR_W;
+  const mainW = W - cx;
+  const playerH = o.player ? 60 : 0;
+  const cw = mainW - (o.inspector ? INSPECTOR_W : 0);
+  const ch = H - 52 - playerH;
+  const win = box({ name: 'Window', mode, w: W, h: H, radius: 17, clip: true, fill: 'Background/Content', stroke: 'Separator', effects: [shadow(20, 60, 0.3)] });
   const content = vbox({ name: 'Content', w: cw, h: ch, clip: true }, (o.content ? o.content(cw, ch) : []).filter(Boolean));
   add(win, [content, { abs: [cx, 52] }]);
-  const tb = o.overflow ? toolbarOverflow({ title: o.title || 'Inbox', subtitle: o.subtitle ?? '20 episodes', width: cw, padLeft: o.collapsed ? 136 : 20 }) : toolbarBar({ title: o.title || 'Inbox', subtitle: o.subtitle ?? '20 episodes', state: o.toolbar || 'Default', width: cw, inspector: !!o.inspector });
-  if (o.collapsed && !o.overflow) { tb.paddingLeft = 136; }
-  add(win, [tb, { abs: [cx, 0] }]);
+  add(win, [toolbarBar({ title: o.title || 'Inbox', subtitle: o.subtitle ?? '20 episodes', state: o.toolbar || 'Default', width: mainW, inspector: !!o.inspector, padLeft: o.collapsed ? 152 : 20 }), { abs: [cx, 0] }]);
   if (o.collapsed) {
-    add(win, [inst(COMPONENT_SETS.windowControls, { State: 'Active' }), { abs: [20, 20] }]);
-    add(win, [glassGroup([{ sym: 'sidebar.leading' }]), { abs: [84, 8] }]);
+    add(win, [inst(COMPONENT_SETS.windowControls, { State: 'Active' }), { abs: [19, 19] }]);
+    add(win, [glassGroup([{ sym: 'sidebar.leading' }]), { abs: [96, 8] }]);
+  }
+  if (o.inspector) {
+    add(win, [o.inspector(ch), { abs: [cx + cw, 52] }]);
+    add(win, [rect(mainW, 1, 'Separator', { name: 'Toolbar line' }), { abs: [cx, 52] }]);
   }
   if (o.player) {
-    const p = cw >= 760 ? inst(COMPONENT_SETS.playerBar, { State: o.player }) : playerBar({ state: o.player, component: false, width: cw });
-    if (cw >= 760) p.resize(cw, 60);
+    const p = mainW >= 760 ? inst(COMPONENT_SETS.playerBar, { State: o.player }) : playerBar({ state: o.player, component: false, width: mainW });
+    if (mainW >= 760) p.resize(mainW, 60);
     add(win, [p, { abs: [cx, H - 60] }]);
   }
-  if (o.inspector) add(win, [o.inspector(H), { abs: [W - insW, 0] }]);
-  if (!o.collapsed) add(win, [sidebar({ selected: o.selected || 'Inbox', h: H - 16, ...(o.sidebar || {}) }), { abs: [8, 8] }]);
+  if (!o.collapsed) add(win, [sidebar({ selected: o.selected || 'Inbox', h: H, ...(o.sidebar || {}) }), { abs: [0, 0] }]);
   if (o.under) for (const [node, x, y] of o.under) add(win, [node, { abs: [x, y] }]);
   if (o.dim) add(win, [box({ name: 'Dimming', w: W, h: H, fill: 'Background/Overlay' }), { abs: [0, 0] }]);
-  if (o.overlay) for (const [node, x, y] of o.overlay) add(win, [node, { abs: [x ?? Math.round((W - node.width) / 2), y ?? 60] }]);
+  // Sheets and alerts open in the middle of the window.
+  if (o.overlay) for (const [node, x, y] of o.overlay) add(win, [node, { abs: [x ?? Math.round((W - node.width) / 2), y ?? Math.round((H - node.height) / 2)] }]);
   return win;
 }
 const centerX = (node, W = WIN_W) => Math.round((W - node.width) / 2);
 
 function episodes(w, rows) {
-  return rows.map(([i, status = 'Unplayed', state = 'Default', queued = false, artwork = true, favorite = false]) => row(i, status, state, w, artwork, queued, favorite));
+  return joinRows(rows.map(([i, status = 'Unplayed', state = 'Default', queued = false, artwork = true, favorite = false]) => row(i, status, state, w, artwork, queued, favorite)));
 }
 function dateHeader(w, t) {
   return hbox({ name: 'Date header', w, h: 28, pad: [0, 20] }, [text(t, 'Subheadline', 'Label/Secondary', { weight: 'Bold' })]);
@@ -71,8 +74,8 @@ function bannerNode(w, type, title, message, action) {
 
 function notesInspector({ state = 'Chapters', h = WIN_H } = {}) {
   const chapter = (time, title, st) => { const c = setTexts(inst(COMPONENT_SETS.chapterRow, { State: st }), { Time: time, Title: title }); c.resize(248, 32); return c; };
-  const pane = (children) => vbox({ name: 'Inspector', w: INSPECTOR_W, h, pad: [60, 16, 16, 16], gap: 14, fill: 'Background/Window' }, [[rect(1, h, 'Separator', { name: 'Divider' }), { abs: [0, 0] }], ...children]);
-  if (state === 'Empty') return pane([centered(248, 520, emptyView({ ...EMPTY_TYPES['No selection'], w: 240 }))]);
+  const pane = (children) => vbox({ name: 'Inspector', w: INSPECTOR_W, h, pad: [16, 16, 16, 16], gap: 14, clip: true, fill: 'Background/Sidebar' }, [[rect(1, h, 'Separator', { name: 'Divider' }), { abs: [0, 0] }], ...children]);
+  if (state === 'Empty') return pane([centered(248, h - 32, emptyView({ ...EMPTY_TYPES['No selection'], w: 240 }))]);
   if (state === 'Loading') return pane([hbox({ gap: 10 }, [rect(64, 64, 'Fill/Secondary', { radius: 8 }), vbox({ gap: 6 }, [rect(150, 10, 'Fill/Secondary', { radius: 5 }), rect(100, 8, 'Fill/Tertiary', { radius: 4 })])]), skeleton('Notes')]);
   return pane([
     hbox({ gap: 10 }, [artImage(64, 0, 'PM'), vbox({ gap: 3 }, [text('Why prices feel higher', 'Headline', 'Label/Primary', { w: 170 }), text('Planet Money · 24 Dec 2026', 'Subheadline', 'Label/Secondary'), hbox({ gap: 4 }, [inst(COMPONENT_SETS.badge, { Type: 'In queue' }), inst(COMPONENT_SETS.badge, { Type: 'Downloaded' })])])]),
@@ -90,34 +93,35 @@ function notesInspector({ state = 'Chapters', h = WIN_H } = {}) {
 }
 
 function pill(label, kind = 'bordered', o = {}) {
-  const fillName = kind === 'prominent' ? 'Accent' : kind === 'destructive' ? 'System/Red' : kind === 'plain' ? null : 'Control/Background';
-  const fg = kind === 'prominent' || kind === 'destructive' ? 'Label/On accent' : 'Label/Primary';
-  return hbox({ name: 'Button', h: o.h || 24, pad: [0, 12], gap: 4, radius: (o.h || 24) / 2, fill: fillName, opacity: o.disabled ? 0.4 : 1 }, [o.sym ? icon(o.sym, 11, fg, 14) : null, text(label, 'Body', fg, { weight: kind === 'prominent' || kind === 'destructive' ? 'Medium' : undefined })]);
+  const h = o.h || 24;
+  const fg = kind === 'prominent' ? 'Label/On accent' : 'Label/Primary';
+  return hbox({ name: 'Button', h, pad: [0, 12], gap: 4, radius: buttonRadius(h), fill: kind === 'prominent' ? 'Accent' : 'Control/Background', opacity: o.disabled ? 0.4 : 1 }, [o.sym ? icon(o.sym, 11, fg, 14) : null, label ? text(label, 'Body', fg) : null]);
 }
+// A sheet as the system draws it: content, then a line and the buttons. `title` names the layer; it shows only with `showTitle`.
 function sheet(title, body, footer = [], o = {}) {
   const w = o.w || 480;
-  return vbox({ name: 'Sheet · ' + title, w, h: o.h, pad: 20, gap: 14, radius: 18, fill: 'Background/Window', effects: [shadow(16, 48, 0.35)], stroke: 'Separator' }, [
-    text(title, 'Headline'),
-    ...body,
-    o.h ? spacer() : null,
-    footer.length ? hbox({ name: 'Footer', w: w - 40, gap: 8 }, footer) : null,
+  return vbox({ name: 'Sheet · ' + title, w, radius: 17, clip: true, fill: 'Background/Window', effects: [shadow(16, 48, 0.35)], stroke: 'Separator' }, [
+    vbox({ name: 'Body', w, pad: 16, gap: 12 }, [o.showTitle ? text(title, 'Headline') : null, ...body]),
+    rect(w, 1, 'Separator', { name: 'Footer line' }),
+    hbox({ name: 'Footer', w, h: 64, pad: [0, 20], gap: 8 }, footer),
   ]);
 }
-function searchFieldNode(state, value, w = 440) {
-  const f = inst(COMPONENT_SETS.search, { State: state });
-  if (value != null) setTexts(f, { Value: value });
-  f.resize(w, 28);
-  return f;
+// The text field of the Add Podcast sheet.
+function sheetField(value, { focused = false, w = 448 } = {}) {
+  return hbox({ name: 'Field', w, h: 24, pad: [0, 7], radius: 6, fill: 'Background/Field', stroke: 'Control/Border', strokeAlign: 'OUTSIDE', ...(focused ? focusRing() : {}) }, [
+    text(value || 'Podcast name or feed address', 'Body', value ? 'Label/Primary' : 'Label/Placeholder', { name: 'Value' }),
+  ]);
 }
+// The system's bordered list: square, with full-width rows.
 function listBox(w, children, h) {
-  return vbox({ name: 'List', w, h, radius: 10, fill: 'Background/Content', stroke: 'Separator', clip: true }, children);
+  return vbox({ name: 'List', w, h, fill: 'Background/Content', stroke: 'Separator', clip: true }, children);
 }
 
 // Settings window with toolbar tabs and grouped forms.
 function settingsWindow(mode, tab, groups) {
-  return vbox({ name: 'Settings window', mode, w: 640, radius: 22, clip: true, fill: 'Background/Window', stroke: 'Separator', effects: [shadow(20, 60, 0.3)] }, [
+  return vbox({ name: 'Settings window', mode, w: 640, radius: 17, clip: true, fill: 'Background/Window', stroke: 'Separator', effects: [shadow(20, 60, 0.3)] }, [
     box({ name: 'Title bar', w: 640, h: 92 }, [
-      [inst(COMPONENT_SETS.windowControls, { State: 'Active' }), { abs: [18, 18] }],
+      [inst(COMPONENT_SETS.windowControls, { State: 'Active' }), { abs: [19, 19] }],
       [hbox({ w: 640, justify: 'center' }, [text(tab, 'Headline')]), { abs: [0, 12] }],
       [hbox({ w: 640, justify: 'center' }, [settingsTabs(tab)]), { abs: [0, 36] }],
     ]),
@@ -125,19 +129,10 @@ function settingsWindow(mode, tab, groups) {
   ]);
 }
 function formGroup(title, rows, footer) {
-  const W = 560;
-  const r = rows.map(([label, control, sub], i) => vbox({ name: 'Row', w: W }, [
-    hbox({ w: W, pad: [9, 12], gap: 12, justify: 'between' }, [vbox({ gap: 1 }, [text(label, 'Body'), sub ? text(sub, 'Subheadline', 'Label/Secondary', { w: 340 }) : null]), control]),
-    i < rows.length - 1 ? hbox({ w: W, pad: [0, 12] }, [[rect(W - 24, 1, 'Separator'), { fillW: true }]]) : null,
-  ]));
-  return vbox({ name: 'Group · ' + title, gap: 6 }, [
-    title ? text(title, 'Subheadline', 'Label/Secondary', { weight: 'Bold' }) : null,
-    vbox({ name: 'Group', w: W, radius: 10, fill: 'Fill/Quaternary', stroke: 'Separator' }, r),
-    footer ? text(footer, 'Subheadline', 'Label/Secondary', { w: W }) : null,
-  ]);
+  return formGroupNode(title, rows, { width: 560, footer });
 }
-const sw = (on, size = 'Small') => inst(COMPONENT_SETS.switch, { Size: size, Value: on ? 'On' : 'Off', State: 'Default' });
-const popup = (label) => setTexts(inst(COMPONENT_SETS.popup, { Type: 'Pop-up', State: 'Default' }), { Label: label });
+const sw = (on, size = 'Mini') => inst(COMPONENT_SETS.switch, { Size: size, Value: on ? 'On' : 'Off', State: 'Default' });
+const popup = (label) => setTexts(inst(COMPONENT_SETS.popup, { Type: 'Form', State: 'Default' }), { Label: label });
 const stepper = (v) => setTexts(inst(COMPONENT_SETS.stepper, { State: 'Default' }), { Value: v });
 
 // The desktop with the menu bar and Dock, for system surfaces.

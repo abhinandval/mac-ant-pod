@@ -23,6 +23,7 @@ function row(i, status = 'Unplayed', state = 'Default', width = 760, artwork = t
 }
 
 function patternFrame(title, mode, content, w = 760) {
+  joinRows(content.filter((n) => n.name === 'Episode row'));
   return vbox({ name: title, mode, w, gap: 0, fill: 'Background/Content', radius: 12, clip: true, stroke: 'Separator' }, content);
 }
 

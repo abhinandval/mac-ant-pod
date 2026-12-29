@@ -129,6 +129,7 @@ const blur = (r) => ({ type: 'BACKGROUND_BLUR', radius: r, visible: true });
 const focusRing = () => ({ stroke: 'Focus/Ring', strokeWeight: 3, strokeAlign: 'OUTSIDE' });
 
 // Builds variants from a list of {props, build()} and combines them into a component set laid out in a grid.
+const SET_FILL = new Map(); // fill token of each component set, by set id
 function variants(name, list, o = {}) {
   const comps = list.map(({ props, build }) => {
     const c = build();
@@ -155,6 +156,7 @@ function variants(name, list, o = {}) {
     padding * 2 + rowH.reduce((a, b) => a + b, 0) + gapY * (rowH.length - 1),
   );
   set.fills = o.fill ? fill(o.fill) : [];
+  SET_FILL.set(set.id, o.fill);
   set.cornerRadius = 12;
   set.strokes = fill('Doc/Variant outline');
   set.strokeWeight = 1;
