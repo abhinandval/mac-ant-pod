@@ -211,6 +211,29 @@ final class EpisodeBrowser {
         reorderQueue(episodes, from: old, name: "Move")
     }
 
+    enum MoveDirection { case up, down }
+
+    /// Whether the episodes can move one place that way; never outside the Queue or while it is locked.
+    func canMove(_ episodes: [EpisodeSummary], _ direction: MoveDirection) -> Bool {
+        guard filter == .queue, !isQueueLocked, let ids = self.episodes?.map(\.id) else { return false }
+        return order(moving: episodes, direction, in: ids) != ids
+    }
+
+    func move(_ episodes: [EpisodeSummary], _ direction: MoveDirection) {
+        guard canMove(episodes, direction), let old = self.episodes else { return }
+        let byID = Dictionary(uniqueKeysWithValues: old.map { ($0.id, $0) })
+        let new = order(moving: episodes, direction, in: old.map(\.id)).compactMap { byID[$0] }
+        reorderQueue(new, from: old, name: direction == .up ? "Move Up" : "Move Down")
+    }
+
+    private func order(moving episodes: [EpisodeSummary], _ direction: MoveDirection, in ids: [Int64]) -> [Int64] {
+        let moved = Set(episodes.map(\.id))
+        return switch direction {
+        case .up: TriageRules.movingUp(moved, in: ids)
+        case .down: TriageRules.movingDown(moved, in: ids)
+        }
+    }
+
     func sortQueue(_ sort: QueueSort) {
         guard filter == .queue, let episodes else { return }
         reorderQueue(sort.sorted(episodes), from: episodes, name: "Sort Queue")

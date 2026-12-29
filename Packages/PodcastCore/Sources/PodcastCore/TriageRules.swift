@@ -26,4 +26,18 @@ public enum TriageRules {
         guard let last = ids.lastIndex(where: removed.contains) else { return nil }
         return ids[(last + 1)...].first ?? ids[..<last].last { !removed.contains($0) }
     }
+
+    /// Moves each of `moved` one place up. Neighbors move together, and what is already at the top stays.
+    public static func movingUp(_ moved: Set<Int64>, in ids: [Int64]) -> [Int64] {
+        var ids = ids
+        for index in ids.indices.dropFirst() where moved.contains(ids[index]) && !moved.contains(ids[index - 1]) {
+            ids.swapAt(index, index - 1)
+        }
+        return ids
+    }
+
+    /// Moves each of `moved` one place down, the mirror of `movingUp`.
+    public static func movingDown(_ moved: Set<Int64>, in ids: [Int64]) -> [Int64] {
+        movingUp(moved, in: ids.reversed()).reversed()
+    }
 }

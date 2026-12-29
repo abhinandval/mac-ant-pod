@@ -97,6 +97,11 @@ struct EpisodeActions: View {
                 .keyboardShortcut(shortcut(.return, .command))
         }
         Divider()
+        command("Move Up", isAvailable: browser.canMove(episodes, .up)) { browser.move(episodes, .up) }
+            .keyboardShortcut(shortcut(.upArrow, [.command, .option]))
+        command("Move Down", isAvailable: browser.canMove(episodes, .down)) { browser.move(episodes, .down) }
+            .keyboardShortcut(shortcut(.downArrow, [.command, .option]))
+        Divider()
         let allPlayed = episodes.allSatisfy(\.isPlayed)
         Button(allPlayed ? "Mark as Unplayed" : "Mark as Played") { browser.setPlayed(!allPlayed, episodes) }
             .keyboardShortcut(shortcut("u", [.command, .shift]))
