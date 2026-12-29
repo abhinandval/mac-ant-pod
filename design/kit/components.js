@@ -357,7 +357,7 @@ function episodeRow({ state, status, artwork = true, queued = true, favorite = f
     lead,
     artwork ? artImage(40, seed, label) : null,
     [vbox({ name: 'Text', gap: 2 }, [
-      text(title, unplayed || playing ? 'Body Emphasized' : 'Body', fg(muted ? 'Label/Secondary' : playing ? 'Accent' : 'Label/Primary'), { name: 'Title', truncate: textW }),
+      text(title, unplayed || playing ? 'Body Emphasized' : 'Body', fg(muted ? 'Label/Secondary' : 'Label/Primary'), { name: 'Title', truncate: textW }),
       sub,
     ]), { grow: 1 }],
     meta.length ? statusBox : null,
@@ -705,7 +705,7 @@ function buildComponents(page) {
       ['Place symbols are accent-colored; podcast rows show 20-point artwork.', 'Counts are unplayed (Inbox) or queued (Queue) episodes; hide zero.', 'A podcast whose refresh failed shows the warning symbol; its error is in the podcast view.']),
     componentSection('Sidebar header', 'Section title in the sidebar. Hover reveals the collapse chevron.', S.sidebarHeader, []),
     componentSection('Artwork', 'Podcast and episode artwork in five sizes. The radius is one eighth of the size. Placeholder shows while there is no image; Loading while it downloads.', S.artwork, ['Never stretch artwork; fill the square and clip.', 'Artwork is decorative for VoiceOver; the title carries the meaning.']),
-    componentSection('Episode row', 'The core list row, used in the Inbox, Queue, All Episodes, Favorites, History and podcast views. A blue dot and bold title mark unplayed episodes; the current episode shows a waveform and the accent.', S.episodeRow,
+    componentSection('Episode row', 'The core list row, used in the Inbox, Queue, All Episodes, Favorites, History and podcast views. A blue dot and bold title mark unplayed episodes; the current episode shows a waveform and an accent pause button, while its title keeps the label color.', S.episodeRow,
       ['Artwork hides in a single podcast’s list, where it would repeat.', 'The status area shows, in order: download state, favorite, queued, then time left or played.', 'A yellow star marks a favorite; clicking it unmarks the episode. Mark one from the menus or with ⇧⌘F.', 'Every state is spoken: “Unplayed, 32 minutes, favorite, in the queue, downloaded.”', 'Selection follows the list focus: accent when focused, gray when not.'], { stack: true }),
     componentSection('List section header', 'Groups rows by date in long lists. Sticky headers use the bar material while content scrolls under them.', S.listHeader, []),
     componentSection('Podcast tile', 'Grid item in the Subscriptions view.', S.podcastTile, ['The subtitle shows new episodes, or the refresh error.']),
