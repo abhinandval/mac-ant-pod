@@ -87,8 +87,7 @@ function buildScreensStart(page) {
 
 function buildScreensLibrary(page) {
   const menuAt = (ctx) => inst(COMPONENT_SETS.menu, { Context: ctx });
-  const dragOverlay = () => dragPreview(false);
-  const insertion = (w) => hbox({ name: 'Insertion line', w, h: 4, pad: [0, 20] }, [circle(6, 'Accent'), [rect(w - 50, 2, 'Accent', { radius: 1 }), { grow: 1 }]]);
+  const insertion = (w) => hbox({ name: 'Insertion line', w, h: 6, pad: [0, 16] }, [circle(6, 'Accent'), [rect(w - 50, 2, 'Accent', { radius: 1 }), { grow: 1 }]]);
   const podcastSettings = () => sheet('Planet Money Settings', [
     formGroup('', [
       ['New episodes go to', popup('Inbox')], ['Download new episodes', sw(false)], ['Playback speed', popup('1.2×')],
@@ -103,7 +102,7 @@ function buildScreensLibrary(page) {
     screen('2.5', 'Inbox Zero', 'Every new episode has been triaged.', (m) => appWindow(m, { subtitle: 'No episodes', sidebar: { counts: { Inbox: '' } }, player: 'Paused', content: (w, h) => [centered(w, h, emptyView(EMPTY_TYPES['Inbox empty']))] })),
     screen('2.6', 'Queue', 'Plays top to bottom. The toolbar adds sort and lock.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent() })),
     screen('2.7', 'Queue · sort menu', 'Sorting reorders once; Manual Order keeps whatever order the listener made.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent(), overlay: [[menuAt('Sort'), 544, 46]] })),
-    screen('2.8', 'Queue · dragging to reorder', 'An insertion line shows where the dragged episodes will land.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: (w) => { const r = episodes(w, QUEUE_ROWS); r.splice(3, 0, insertion(w)); r[5].opacity = 0.4; return r; }, overlay: [[dragOverlay(), 520, 250]] })),
+    screen('2.8', 'Queue · dragging to reorder', 'Click and hold a row, then drag it. An insertion line shows where it will land.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent(), overlay: [[insertion(WIN_W - 220), 220, 217], [dragPreview({ items: 1, title: 'How a tiny bank changed lending' }), 520, 238]] })),
     screen('2.9', 'Queue · locked', 'Locked: drags, sorting and new items at the front are refused, so the order can’t change by accident.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: 'Locked · 8 episodes', toolbar: 'Locked', player: 'Playing', content: queueContent() })),
     screen('2.10', 'Queue · empty', 'Nothing queued yet.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: 'No episodes', toolbar: 'With sort', sidebar: { counts: { Queue: '' } }, content: (w, h) => [centered(w, h, emptyView(EMPTY_TYPES['Queue empty']))] })),
     screen('2.11', 'All Episodes with a filter', 'Every episode of every podcast, newest first. The filter bar narrows it to unplayed or in progress.', (m) => appWindow(m, { selected: 'All Episodes', title: 'All Episodes', subtitle: '4,812 episodes', player: 'Playing', content: (w) => [filterBar(w, 'Unplayed'), ...episodes(w, [[0], [1], [2], [3, 'Unplayed', 'Default', false, true, true], [4], [5], [6], [7]])] })),
@@ -123,8 +122,9 @@ function buildScreensLibrary(page) {
       const rows = spec.map(([i, st]) => { const r = row(i, st, 'Default', w); if (st !== 'Downloaded') { r.findAll((n) => n.name === 'Image' || n.name === 'Icon/play.circle').forEach((n) => (n.opacity = 0.35)); } return r; });
       return [bannerNode(w, 'Warning', 'You’re offline', 'Downloaded episodes still play. Refresh and streaming resume when you’re back online.', 'Show Downloads'), dateHeader(w, 'Today'), ...joinRows(rows.slice(0, 4)), dateHeader(w, 'Yesterday'), ...joinRows(rows.slice(4))];
     } })),
+    screen('2.24', 'Queue · context menu', 'In the Queue the menu adds Move Up and Move Down. The first and last episodes leave out the one that doesn’t apply.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent([[0, 'In progress', 'Now playing'], [1, 'Downloaded'], [2, 'Unplayed', 'Selected'], ...QUEUE_ROWS.slice(3)]), overlay: [[menuAt('Queue episode'), 560, 190]] })),
   ];
-  placePairs(page, pairs, { title: 'Screens · Library and triage', subtitle: 'Inbox, Queue, browsing, searching and podcasts, with their loading, empty, menu and error states.', index: '2.1 Inbox · 2.2 Context menu · 2.3 Refreshing · 2.4 Refresh errors · 2.5 Inbox Zero · 2.6–2.10 Queue: list, sort, drag, locked, empty · 2.11 All Episodes · 2.12–2.13 Search · 2.14–2.15 Favorites · 2.16 History · 2.17 Subscriptions · 2.18–2.21 Podcast: view, feed error, settings, unsubscribe · 2.22 Notes empty · 2.23 Offline' });
+  placePairs(page, pairs, { title: 'Screens · Library and triage', subtitle: 'Inbox, Queue, browsing, searching and podcasts, with their loading, empty, menu and error states.', index: '2.1 Inbox · 2.2 Context menu · 2.3 Refreshing · 2.4 Refresh errors · 2.5 Inbox Zero · 2.6–2.10 Queue: list, sort, drag, locked, empty · 2.11 All Episodes · 2.12–2.13 Search · 2.14–2.15 Favorites · 2.16 History · 2.17 Subscriptions · 2.18–2.21 Podcast: view, feed error, settings, unsubscribe · 2.22 Notes empty · 2.23 Offline · 2.24 Queue context menu' });
 }
 
 function buildScreensPlayback(page) {

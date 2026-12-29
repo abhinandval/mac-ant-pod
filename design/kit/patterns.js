@@ -48,17 +48,21 @@ function buildPatterns(page) {
       patternFrame('Multiple selection', mode, [row(0, 'Unplayed', 'Selected'), row(1, 'Unplayed', 'Selected'), row(2, 'Unplayed'), row(3, 'In progress')]),
       vbox({ name: 'Shortcuts', gap: 8, w: 440 }, [
         text('Triage keys', 'Headline', 'Doc/Text'),
-        ...[['⌘↩', 'Add to the queue'], ['⇧⌘↩', 'Play next'], ['Delete', 'Remove from the Inbox or Queue'], ['⇧⌘U', 'Mark as played'], ['⇧⌘F', 'Favorite or unfavorite'], ['⌘D', 'Download (planned)'], ['Space', 'Play or pause'], ['⌘Z', 'Undo the last action']].map(([k, d]) =>
+        ...[['⌘↩', 'Add to the queue'], ['⇧⌘↩', 'Play next'], ['Delete', 'Remove from the Inbox or Queue'], ['⇧⌘U', 'Mark as played'], ['⇧⌘F', 'Favorite or unfavorite'], ['⌥⌘↑', 'Move up in the Queue'], ['⌥⌘↓', 'Move down in the Queue'], ['⌘D', 'Download (planned)'], ['Space', 'Play or pause'], ['⌘Z', 'Undo the last action']].map(([k, d]) =>
           hbox({ gap: 12 }, [hbox({ mode, w: 64 }, [setTexts(inst(COMPONENT_SETS.keycap, { Key: '⌘' }), { Key: k })]), text(d, 'Body', 'Doc/Text')])),
       ]),
     ]),
     ['Selection survives a refresh.', 'After removing rows, the next row is selected; at the end, the previous one.', 'Undo restores the rows and their selection.'], mode);
 
-  const dropLine = () => hbox({ name: 'Insertion line', w: 760, h: 4, pad: [0, 20], gap: 0 }, [circle(6, 'Accent', { stroke: 'Accent', strokeWeight: 1 }), [rect(700, 2, 'Accent', { radius: 1 }), { grow: 1 }]]);
-  const dragged = () => { const d = row(4, 'Unplayed', 'Selected unfocused'); d.opacity = 0.5; return d; };
-  const reorder = (mode) => section('Reordering the queue', 'Drag rows to reorder the queue. An accent insertion line shows where the rows will land. A locked queue (lock.fill in the toolbar) ignores drags and sorting.',
-    patternFrame('Drag to reorder', mode, [row(0, 'In progress', 'Now playing'), row(1), dropLine(), row(2), dragged(), row(3, 'Downloaded')]),
-    ['Reordering with the keyboard: ⌥⌘↑ and ⌥⌘↓ move the selection.', 'Dropping files (OPML) on the sidebar highlights the Subscriptions header as a drop target.'], mode);
+  const RW = 652;
+  const at = (i, status = 'Unplayed', state = 'Default') => row(i, status, state, RW);
+  const dropLine = (y) => [hbox({ name: 'Insertion line', w: RW, h: 6, pad: [0, 16] }, [circle(6, 'Accent'), [rect(RW - 60, 2, 'Accent', { radius: 1 }), { grow: 1 }]]), { abs: [0, y - 3] }];
+  const reorder = (mode) => section('Reordering the queue', 'Click and hold anywhere on a row, then drag it. An insertion line shows where it will land. Move Up and Move Down do the same from the menus and the keyboard.',
+    hbox({ gap: 24, align: 'start' }, [
+      ['One episode', [at(0), at(1), at(2), at(3), dropLine(56), [dragPreview({ items: 1, title: 'The ocean’s quietest sound', seed: 5, label: 'RL' }), { abs: [220, 74] }]]],
+      ['Several selected episodes', [at(0), at(1), at(2, 'Unplayed', 'Selected'), at(3, 'Unplayed', 'Selected'), dropLine(56), [dragPreview({ items: 2, title: 'Server components…', seed: 3, label: 'SY' }), { abs: [220, 74] }]]],
+    ].map(([t, rows]) => vbox({ name: t, gap: 8 }, [text(t, 'Headline', 'Doc/Text'), patternFrame(t, mode, rows, RW)]))),
+    ['Dragging any row of a multiple selection moves all of it.', 'Move Up ⌥⌘↑ and Move Down ⌥⌘↓ are in the Episode menu and the Queue’s context menu, and move the whole selection.', 'A locked queue ignores drags, moves and sorting.', 'Dropping files (OPML) on the sidebar highlights the Subscriptions header as a drop target.'], mode);
 
   const errors = (mode) => section('Errors', 'Errors stay close to what failed. A feed error lives on its podcast; a download error on its row; a playback error in the player bar. Only failures that stop the listener from going on use an alert.',
     vbox({ gap: 16 }, [
@@ -84,7 +88,7 @@ function buildPatternsExtra(page, frames) {
         ['File', 'Add Podcast… ⌘N · Refresh All ⌘R · Refresh Podcast · Unsubscribe… · Import Subscriptions… · Export Subscriptions…'],
         ['Edit', 'Undo ⌘Z · Select All ⌘A · Find ⌘F'],
         ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Favorites ⌘4 · History ⌘5 · Downloads ⌘6 (planned) · Show Inspector ⌃⌘I'],
-        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned)'],
+        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Move Up ⌥⌘↑ · Move Down ⌥⌘↓ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned)'],
         ['Playback', 'Play/Pause Space · Skip Forward ⇧⌘→ · Skip Back ⇧⌘← · Speed · Sleep Timer (planned)'],
         ['Window, Help', 'Standard items'],
       ].map(([m, d]) => hbox({ gap: 12, align: 'start' }, [text(m, 'Body Emphasized', 'Doc/Text', { w: 100 }), text(d, 'Body', 'Doc/Muted', { w: 440 })]))]),

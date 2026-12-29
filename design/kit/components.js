@@ -560,6 +560,13 @@ function menuSet(itemSet) {
       item('Mark as Played', ''), item('Remove from Inbox', ''), item('Favorite', ''), sep(),
       item('Download', ''),
     ]) },
+    { props: { Context: 'Queue episode' }, build: () => menu([
+      item('Play', ''), item('Play Next', ''), sep(),
+      item('Move Up', '', 'Highlighted'), item('Move Down', ''), sep(),
+      item('Mark as Played', ''), item('Remove from Queue', ''), item('Favorite', ''), sep(),
+      item('Download', ''), sep(),
+      item('Show Notes', ''), item('Copy Link', ''),
+    ]) },
     { props: { Context: 'Speed' }, build: () => menu(['0.8×', '1×', '1.2×', '1.5×', '1.75×', '2×'].map((v) => item(v, '', v === '1.5×' ? 'Highlighted' : 'Default', v === '1.2×' ? 'Checked' : 'Plain')).concat([sep(), item('Use for This Podcast', '')])) },
     { props: { Context: 'Sleep timer' }, build: () => menu([item('Off', '', 'Default', 'Checked'), sep(), ...['In 5 Minutes', 'In 15 Minutes', 'In 30 Minutes', 'In 45 Minutes', 'In 1 Hour'].map((v) => item(v, '', v === 'In 15 Minutes' ? 'Highlighted' : 'Default')), item('At End of Episode', '')]) },
     { props: { Context: 'Sort' }, build: () => menu([item('Manual Order', '', 'Default', 'Checked'), sep(), item('Newest First', '', 'Highlighted'), item('Oldest First', ''), item('Shortest First', ''), item('Podcast Name', ''), sep(), item('Lock Queue', '')]) },
@@ -761,7 +768,7 @@ function buildComponents(page) {
     componentSection('Player bar', 'Along the bottom of the window, right of the sidebar, while an episode is loaded; it runs under the notes. Buffering replaces the remaining time with a spinner; Error says what failed and offers to try again.', S.playerBar,
       ['Times use monospaced digits.', 'Play/Pause is the largest control and answers to Space anywhere in the window.', 'Speed shows its value; AirPlay uses the system route picker.'], { stack: true }),
     componentSection('Menu item', 'Rows of menus and context menus. Shortcuts align right in Label/Secondary.', S.menuItem, []),
-    componentSection('Menu', 'Context menus and pull-down menus, built from Menu item instances. The menu bar has the same commands and shows their shortcuts.', S.menu, ['Group commands by kind: play, state, download, info.', 'Every context-menu command also exists in the main menu.', 'Context menus show no shortcuts and leave out what doesn’t apply, instead of dimming it.']),
+    componentSection('Menu', 'Context menus and pull-down menus, built from Menu item instances. The menu bar has the same commands and shows their shortcuts.', S.menu, ['Group commands by kind: play, state, download, info.', 'Every context-menu command also exists in the main menu.', 'Context menus show no shortcuts and leave out what doesn’t apply, instead of dimming it.', 'Move Up and Move Down appear only in the Queue, and not while it is locked.']),
     componentSection('Tooltip', 'A help tag on hover. Describes what a control does, in a sentence fragment.', S.tooltip, []),
     componentSection('Alert', 'Interrupts only for a decision that can’t be undone, or a failure the listener must know about. In code: .alert or .confirmationDialog.', S.alert, ['Title as a question for decisions; the destructive button names the action.', 'Prefer undo over a confirmation where undo is possible (triage actions use ⌘Z).']),
     componentSection('Empty state', 'What a view shows when it has nothing to list. In code: ContentUnavailableView.', S.empty, ['Say what belongs here and how to get it, in one sentence.', 'Offer an action only when there is one obvious next step.']),
@@ -780,7 +787,7 @@ function buildComponents(page) {
     componentSection('Mini player', 'The panel under the menu bar item. Playback keeps going when the main window is closed.', S.miniPlayer, ['Opens from the menu bar icon; Escape or a click outside closes it.']),
     componentSection('Notification', 'System notifications, sent only when the listener turns them on in Settings.', S.notification, ['Group new episodes into one notification per refresh.']),
     componentSection('Drop overlay', 'Shown over the window while an OPML file is dragged over it.', S.dropOverlay, []),
-    componentSection('Drag preview', 'What follows the pointer when episodes are dragged, with a count for more than one.', S.dragPreview, []),
+    componentSection('Drag preview', 'What follows the pointer when episodes are dragged: one card for a single episode, a stack with a count for more.', S.dragPreview, []),
     componentSection('Storage meter', 'How much disk the downloads use, in Settings › Advanced and the Downloads view.', S.storage, []),
   ];
   placePairs(page, sections, { title: 'Components', subtitle: 'Every control and app element with its sizes and states. The light column holds the component sets; the dark column shows instances of the same variants.' });

@@ -101,13 +101,14 @@ function dropOverlaySet() {
   return variants('Drop overlay', [{ props: { Type: 'Import OPML' }, build: () => dropOverlay(true) }], { fill: 'Background/Content' });
 }
 
-function dragPreview(component = false) {
-  const card = (dx, dy, op) => [box({ name: 'Card', w: 300, h: 44, radius: 8, fill: 'Background/Content', stroke: 'Separator', effects: [shadow(4, 12, 0.18)], opacity: op, dir: 'h', gap: 8, pad: [0, 8] }, [artImage(28, 0, 'PM'), text('Why prices feel higher…', 'Body')]), { abs: [dx, dy] }];
+function dragPreview({ items = 3, title = 'Why prices feel higher…', seed = 0, label = 'PM', component = false } = {}) {
+  const card = (dx, dy, op) => [box({ name: 'Card', w: 300, h: 44, radius: 8, fill: 'Background/Content', stroke: 'Separator', effects: [shadow(4, 12, 0.18)], opacity: op, dir: 'h', gap: 8, pad: [0, 8] }, [artImage(28, seed, label), text(title, 'Body')]), { abs: [dx, dy] }];
+  if (items === 1) return box({ component, name: 'Drag preview', w: 300, h: 44 }, [card(0, 0, 1)]);
   return box({ component, name: 'Drag preview', w: 320, h: 64 }, [card(12, 12, 0.6), card(6, 6, 0.8), card(0, 0, 1),
-    [hbox({ h: 20, pad: [0, 7], radius: 10, fill: 'System/Red' }, [text('3', 'Subheadline', 'Label/On accent', { weight: 'Bold' })]), { abs: [288, -6] }]]);
+    [hbox({ h: 20, pad: [0, 7], radius: 10, fill: 'System/Red' }, [text(String(items), 'Subheadline', 'Label/On accent', { weight: 'Bold' })]), { abs: [288, -6] }]]);
 }
 function dragPreviewSet() {
-  return variants('Drag preview', [{ props: { Items: '3' }, build: () => dragPreview(true) }], { fill: 'Background/Content', pad: 32 });
+  return variants('Drag preview', [1, 3].map((items) => ({ props: { Items: String(items) }, build: () => dragPreview({ items, component: true }) })), { fill: 'Background/Content', pad: 32 });
 }
 
 function storageMeter(state, component = false, w = 480) {
