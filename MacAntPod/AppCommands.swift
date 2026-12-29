@@ -38,6 +38,11 @@ struct AppCommands: Commands {
             .disabled(browser.filter != .all)
             Divider()
         }
+        CommandGroup(after: .textEditing) {
+            Button("Find…") { model.isSearchFocused = true }
+                .keyboardShortcut("f")
+                .disabled(model.isAddingPodcast)
+        }
         InspectorCommands()
         CommandMenu("Episode") {
             EpisodeActions(

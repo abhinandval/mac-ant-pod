@@ -84,6 +84,7 @@ struct LibraryView: View {
         .task { await model.observeCounts() }
         .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }
         .onChange(of: isSearchFocused) { model.isSearchFocused = isSearchFocused }
+        .onChange(of: model.isSearchFocused) { isSearchFocused = model.isSearchFocused }
         .sheet(isPresented: $model.isAddingPodcast) { AddPodcastView() }
         .fileImporter(isPresented: $model.isChoosingImport, allowedContentTypes: [.opml, .xml]) {
             model.importSubscriptions(from: $0)
