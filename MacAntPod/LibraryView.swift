@@ -7,12 +7,16 @@ struct LibraryView: View {
     @Environment(\.undoManager) private var undoManager
     @AppStorage("showsNotes") private var showsNotes = false
     @FocusState private var isSearchFocused: Bool
-    /// Follows the sidebar button, so the minimum width knows whether the sidebar is open.
-    @State private var columns = NavigationSplitViewVisibility.all
+    /// Follows the sidebar button, so the minimum width knows whether the sidebar is open. Starts as
+    /// it was at the last quit: the split view shows what its binding says, not what it saved itself.
+    /// Not bound to the setting directly, because the sidebar button then keeps a stale label.
+    @State private var columns: NavigationSplitViewVisibility =
+        UserDefaults.standard.bool(forKey: "hidesSidebar") ? .detailOnly : .all
     /// Measured, because these columns keep their width as the window narrows, and the listener can
-    /// drag them wider.
-    @State private var sidebarWidth: CGFloat = 220
-    @State private var notesWidth: CGFloat = 280
+    /// drag them wider. They start at the columns' minimums, so that a narrow window isn't widened
+    /// before the first measurement.
+    @State private var sidebarWidth: CGFloat = 180
+    @State private var notesWidth: CGFloat = 260
 
     var body: some View {
         @Bindable var model = model
@@ -114,6 +118,7 @@ struct LibraryView: View {
         }
         .task { await model.observePodcasts() }
         .task { await model.observeCounts() }
+        .onChange(of: columns) { UserDefaults.standard.set(columns == .detailOnly, forKey: "hidesSidebar") }
         .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }
         .onChange(of: isSearchFocused) { model.isSearchFocused = isSearchFocused }
         .onChange(of: model.isSearchFocused) { isSearchFocused = model.isSearchFocused }
