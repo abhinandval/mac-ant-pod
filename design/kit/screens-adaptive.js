@@ -51,7 +51,7 @@ function rulesTable() {
     ['Episode rows', 'Regular 600+: everything. Compact 420–599: drop the queue symbol and download percentage; “Download failed” becomes “Failed”. Narrow below 420: the duration joins the subtitle. Title and play button always stay.'],
     ['Text', 'One line per field with the ending truncated, and the full text in a tooltip and in Notes. Web addresses truncate in the middle. Text never shrinks to fit.'],
     ['Player bar', 'Regular 760+: everything. Compact 600–759: the sleep timer moves into More (…). Narrow below 600: the artwork hides and speed moves into More too. Below 420 the skip buttons go (keyboard and media keys still skip). The scrubber shrinks but never goes.'],
-    ['Toolbar', 'Search shrinks first, then becomes a button. If that isn’t enough, Refresh, Add and Notes move into the » menu together, as the system does; Sort, Lock and search stay.'],
+    ['Toolbar', 'Search shrinks first, then becomes a button. If that isn’t enough, the system moves items into the » menu one at a time from the right: Notes, Add, Refresh, then Lock. Sort and search stay.'],
     ['Grids', 'Podcast tiles are 150–200 pt. Wider windows add columns instead of growing tiles.'],
     ['Fixed sizes', 'Sheets and alerts fit inside the 500 × 400 minimum. Settings has a fixed width and its height follows the tab.'],
   ];
@@ -77,16 +77,16 @@ function densityPlayers(widths) {
   ])));
 }
 function overflowMenu() {
-  const item = (label, shortcut) => setTexts(inst(COMPONENT_SETS.menuItem, { Type: 'Plain', State: 'Default' }), { Label: label, Shortcut: shortcut });
-  return vbox({ name: 'Overflow menu', pad: 5, radius: 12, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(8, 24, 0.2)] }, [item('Refresh All', '⌘R'), item('Add Podcast…', '⌘N'), item('Show Notes', '⌃⌘I')]);
+  const item = (label, shortcut) => setTexts(inst(COMPONENT_SETS.menuItem, { Type: 'Plain', State: 'Default', 'Checkmark room': 'No' }), { Label: label, Shortcut: shortcut });
+  return vbox({ name: 'Overflow menu', pad: 5, radius: 12, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(8, 24, 0.2)] }, [item('Lock Queue', ''), item('Refresh All', '⌘R'), item('Add Podcast…', '⌘N'), item('Show Notes', '⌃⌘I')]);
 }
 function toolbarDemo() {
   const demo = (width, note, menu) => vbox({ gap: 6 }, [text(`${width} pt · ${note}`, 'Headline', 'Doc/Text'),
-    box({ name: 'Toolbar', w: width, h: menu ? 150 : 52, radius: 10, fill: 'Background/Content', stroke: 'Separator', clip: true }, [
-      [toolbarBar({ title: 'Queue', subtitle: '8 episodes · 4 h 12 min', state: 'With sort', width }), { abs: [0, 0] }],
+    box({ name: 'Toolbar', w: width, h: menu ? 176 : 52, radius: 10, fill: 'Background/Content', stroke: 'Separator', clip: true }, [
+      [toolbarBar({ title: 'Queue', subtitle: '', state: 'With sort', width }), { abs: [0, 0] }],
       menu ? [overflowMenu(), { abs: [width - 296, 46] }] : null,
     ].filter(Boolean))]);
-  return vbox({ gap: 16 }, [demo(880, 'everything fits'), demo(600, 'search shrinks'), demo(460, 'search becomes a button'), demo(380, 'Refresh, Add and Notes move into the » menu', true)]);
+  return vbox({ gap: 16 }, [demo(880, 'everything fits'), demo(640, 'search shrinks'), demo(460, 'search becomes a button'), demo(420, 'Add and Notes move into the » menu'), demo(320, 'Refresh and Lock follow; Sort stays', true)]);
 }
 
 function buildScreensAdaptive(page) {

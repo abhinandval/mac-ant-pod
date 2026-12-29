@@ -56,11 +56,12 @@ function buildPatterns(page) {
 
   const RW = 652;
   const at = (i, status = 'Unplayed', state = 'Default') => row(i, status, state, RW);
-  const dropLine = (y) => [hbox({ name: 'Insertion line', w: RW, h: 6, pad: [0, 16] }, [circle(6, 'Accent'), [rect(RW - 60, 2, 'Accent', { radius: 1 }), { grow: 1 }]]), { abs: [0, y - 3] }];
+  const dropLine = (y) => [insertionLine(RW), { abs: [0, y - 4] }];
+  const dragged = (...list) => dragPreview({ width: RW, rows: list.map((i) => { const [title, podcast, seed, label] = EPISODES[i]; return { title, podcast, seed, label, date: `${24 - i} Dec 2026` }; }) });
   const reorder = (mode) => section('Reordering the queue', 'Click and hold anywhere on a row, then drag it. An insertion line shows where it will land. Move Up and Move Down do the same from the menus and the keyboard.',
     hbox({ gap: 24, align: 'start' }, [
-      ['One episode', [at(0), at(1), at(2), at(3), dropLine(56), [dragPreview({ items: 1, title: 'The ocean’s quietest sound', seed: 5, label: 'RL' }), { abs: [220, 74] }]]],
-      ['Several selected episodes', [at(0), at(1), at(2, 'Unplayed', 'Selected'), at(3, 'Unplayed', 'Selected'), dropLine(56), [dragPreview({ items: 2, title: 'Server components…', seed: 3, label: 'SY' }), { abs: [220, 74] }]]],
+      ['One episode', [at(0), at(1), at(2), at(3, 'Unplayed', 'Selected unfocused'), dropLine(56), [dragged(3), { abs: [26, 78] }]]],
+      ['Several selected episodes', [at(0), at(1), at(2, 'Unplayed', 'Selected unfocused'), at(3, 'Unplayed', 'Selected unfocused'), dropLine(56), [dragged(2, 3), { abs: [26, 78] }]]],
     ].map(([t, rows]) => vbox({ name: t, gap: 8 }, [text(t, 'Headline', 'Doc/Text'), patternFrame(t, mode, rows, RW)]))),
     ['Dragging any row of a multiple selection moves all of it.', 'Move Up ⌥⌘↑ and Move Down ⌥⌘↓ are in the Episode menu and the Queue’s context menu, and move the whole selection.', 'A locked queue ignores drags, moves and sorting.', 'Dropping files (OPML) on the sidebar highlights the Subscriptions header as a drop target.'], mode);
 

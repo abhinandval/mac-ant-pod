@@ -6,6 +6,11 @@ const queueContent = (rows = QUEUE_ROWS) => (w) => episodes(w, rows);
 // Keeps the Add Podcast sheet inside the 500 × 400 window minimum.
 const SHEET_LIST_H = 240;
 const resultRow = (title, author, state, seed, label) => searchRow({ state, title, author, seed, label, width: 446 });
+// The list's lines: from the text to the button, and none beside the selected row.
+const resultRows = (rows) => box({ name: 'Results', w: 446, h: rows.length * 48 }, rows.flatMap((r, i) => [
+  [resultRow(...r), { abs: [0, i * 48] }],
+  i < rows.length - 1 && r[2] !== 'Selected' && rows[i + 1][2] !== 'Selected' ? [rect(380, 1, 'Separator', { name: 'Row line' }), { abs: [56, i * 48 + 47] }] : null,
+]).filter(Boolean));
 
 function addPodcastSheet(state) {
   const value = { Empty: null, Searching: 'brain', Results: 'brain', 'No results': 'plnet mony', Unreachable: 'brain' }[state];
@@ -13,7 +18,7 @@ function addPodcastSheet(state) {
   let body;
   if (state === 'Empty') body = centered(446, listH, vbox({ gap: 8, align: 'center' }, [icon('magnifyingglass', 28, 'Label/Tertiary', 40), text('Search Apple Podcasts by name,', 'Body', 'Label/Secondary'), text('or paste a feed address.', 'Body', 'Label/Secondary')]));
   if (state === 'Searching') body = centered(446, listH, setTexts(inst(COMPONENT_SETS.loading, { Type: 'Inline' }), { Label: 'Searching…' }));
-  if (state === 'Results') body = vbox({ gap: 0 }, [resultRow('Hidden Brain', 'Hidden Brain, Shankar Vedantam', 'Subscribed', 2, 'HI'), resultRow('Brain Matters', 'Science Weekly', 'Selected', 1, 'BM'), resultRow('The Brain Show', 'Public Radio', 'Subscribing', 4, 'BS'), resultRow('Big Brains', 'University Press', 'Default', 3, 'BB')]);
+  if (state === 'Results') body = resultRows([['Hidden Brain', 'Hidden Brain, Shankar Vedantam', 'Subscribed', 2, 'HI'], ['Brain Matters', 'Science Weekly', 'Selected', 1, 'BM'], ['The Brain Show', 'Public Radio', 'Subscribing', 4, 'BS'], ['Big Brains', 'University Press', 'Default', 3, 'BB']]);
   if (state === 'No results') body = centered(446, listH, emptyView({ ...EMPTY_TYPES['No results'], w: 360 }));
   if (state === 'Unreachable') body = centered(446, listH, emptyView({ ...EMPTY_TYPES['Directory unreachable'], w: 360 }));
   return sheet('Add Podcast', [sheetField(value, { focused: state === 'Empty' }), listBox(448, [body], listH)], [text(state === 'Results' ? 'Return subscribes to the selected podcast.' : '⌘V pastes a feed address.', 'Subheadline', 'Label/Secondary'), spacer(), pill('Done')]);
@@ -86,8 +91,8 @@ function buildScreensStart(page) {
 }
 
 function buildScreensLibrary(page) {
+  const dragged = (at) => { const [title, podcast, seed, label] = EPISODES[QUEUE_ROWS[at][0]]; return dragPreview({ width: WIN_W - 220, rows: [{ title, podcast, seed, label, date: `${24 - QUEUE_ROWS[at][0]} Dec 2026` }] }); };
   const menuAt = (ctx) => inst(COMPONENT_SETS.menu, { Context: ctx });
-  const insertion = (w) => hbox({ name: 'Insertion line', w, h: 6, pad: [0, 16] }, [circle(6, 'Accent'), [rect(w - 50, 2, 'Accent', { radius: 1 }), { grow: 1 }]]);
   const podcastSettings = () => sheet('Planet Money Settings', [
     formGroup('', [
       ['New episodes go to', popup('Inbox')], ['Download new episodes', sw(false)], ['Playback speed', popup('1.2×')],
@@ -102,7 +107,7 @@ function buildScreensLibrary(page) {
     screen('2.5', 'Inbox Zero', 'Every new episode has been triaged.', (m) => appWindow(m, { subtitle: 'No episodes', sidebar: { counts: { Inbox: '' } }, player: 'Paused', content: (w, h) => [centered(w, h, emptyView(EMPTY_TYPES['Inbox empty']))] })),
     screen('2.6', 'Queue', 'Plays top to bottom. The toolbar adds sort and lock.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent() })),
     screen('2.7', 'Queue · sort menu', 'Sorting reorders once; Manual Order keeps whatever order the listener made.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent(), overlay: [[menuAt('Sort'), 544, 46]] })),
-    screen('2.8', 'Queue · dragging to reorder', 'Click and hold a row, then drag it. An insertion line shows where it will land.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent(), overlay: [[insertion(WIN_W - 220), 220, 217], [dragPreview({ items: 1, title: 'How a tiny bank changed lending' }), 520, 238]] })),
+    screen('2.8', 'Queue · dragging to reorder', 'Click and hold a row, then drag it. An insertion line shows where it will land.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: '8 episodes · 4 h 12 min', toolbar: 'With sort', player: 'Playing', content: queueContent(QUEUE_ROWS.map((r, i) => (i === 4 ? [r[0], r[1], 'Selected unfocused'] : r))), overlay: [[insertionLine(WIN_W - 220), 220, 216], [dragged(4), 246, 238]] })),
     screen('2.9', 'Queue · locked', 'Locked: drags, sorting and new items at the front are refused, so the order can’t change by accident.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: 'Locked · 8 episodes', toolbar: 'Locked', player: 'Playing', content: queueContent() })),
     screen('2.10', 'Queue · empty', 'Nothing queued yet.', (m) => appWindow(m, { selected: 'Queue', title: 'Queue', subtitle: 'No episodes', toolbar: 'With sort', sidebar: { counts: { Queue: '' } }, content: (w, h) => [centered(w, h, emptyView(EMPTY_TYPES['Queue empty']))] })),
     screen('2.11', 'All Episodes with a filter', 'Every episode of every podcast, newest first. The filter bar narrows it to unplayed or in progress.', (m) => appWindow(m, { selected: 'All Episodes', title: 'All Episodes', subtitle: '4,812 episodes', player: 'Playing', content: (w) => [filterBar(w, 'Unplayed'), ...episodes(w, [[0], [1], [2], [3, 'Unplayed', 'Default', false, true, true], [4], [5], [6], [7]])] })),

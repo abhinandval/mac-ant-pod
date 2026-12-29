@@ -438,8 +438,8 @@ function searchRow({ state, title = 'Hidden Brain', author = 'Hidden Brain, Shan
     artImage(40, seed, label),
     [vbox({ gap: 2 }, [text(title, 'Body Emphasized', sel ? 'Label/On accent' : 'Label/Primary', { name: 'Title' }), text(author, 'Subheadline', sel ? 'Label/On accent' : 'Label/Secondary', { name: 'Author' })]), { grow: 1 }],
     state === 'Subscribing' ? hbox({ gap: 6 }, [spinner(10), text('Subscribing…', 'Subheadline', 'Label/Secondary')])
-      : state === 'Subscribed' ? hbox({ gap: 4 }, [icon('checkmark', 10, 'Label/Secondary', 12), text('Subscribed', 'Subheadline', 'Label/Secondary')])
-      : hbox({ h: 20, pad: [0, 10], radius: 5, fill: sel ? 'Fill/On accent' : 'Control/Background' }, [text('Subscribe', 'Subheadline', sel ? 'Label/On accent' : 'Label/Primary')]),
+      : state === 'Subscribed' ? hbox({ gap: 8 }, [icon('checkmark', 10, 'Label/Secondary', 12), text('Subscribed', 'Subheadline', 'Label/Secondary')])
+      : hbox({ h: 20, pad: [0, 10], radius: 5, fill: sel ? 'Fill/On accent' : 'Control/Background' }, [text('Subscribe', 'Subheadline', 'Label/Primary')]),
   ]);
 }
 function searchResultSet() {
@@ -524,53 +524,65 @@ function playerBarSet() {
 
 function menuItemSet() {
   const list = [];
-  for (const type of ['Plain', 'Checked', 'Submenu', 'Destructive']) for (const state of ['Default', 'Highlighted', 'Disabled']) {
-    list.push({ props: { Type: type, State: state }, build: () => {
+  // Room for a checkmark is there only in menus where an item can have one.
+  for (const room of ['Yes', 'No']) for (const type of ['Plain', 'Checked', 'Submenu', 'Destructive']) for (const state of ['Default', 'Highlighted', 'Disabled']) {
+    if (type === 'Checked' && room === 'No') continue;
+    list.push({ props: { Type: type, State: state, 'Checkmark room': room }, build: () => {
       const hi = state === 'Highlighted';
       const fg = hi ? 'Label/On accent' : type === 'Destructive' ? 'System/Red' : 'Label/Primary';
       const labels = { Plain: ['Mark as Played', '⇧⌘U'], Checked: ['Back of the Queue', ''], Submenu: ['Speed', ''], Destructive: ['Unsubscribe…', ''] }[type];
-      return hbox({ component: true, w: 240, h: 24, pad: [0, 10, 0, 6], gap: 4, radius: 6, fill: hi ? 'Accent' : null, opacity: state === 'Disabled' ? 0.35 : 1 }, [
-        box({ name: 'Check', w: 14, h: 14, dir: 'h', justify: 'center', align: 'center' }, type === 'Checked' ? [icon('checkmark', 9, fg, 12)] : []),
+      return hbox({ component: true, w: 240, h: 24, pad: [0, 10, 0, room === 'Yes' ? 6 : 11], gap: 4, radius: 6, fill: hi ? 'Accent' : null, opacity: state === 'Disabled' ? 0.35 : 1 }, [
+        room === 'No' ? null : box({ name: 'Check', w: 14, h: 14, dir: 'h', justify: 'center', align: 'center' }, type === 'Checked' ? [icon('checkmark', 9, fg, 12)] : []),
         [text(labels[0], 'Body', fg, { name: 'Label' }), { grow: 1 }],
         type === 'Submenu' ? icon('chevron.right', 9, hi ? 'Label/On accent' : 'Label/Secondary', 12) : text(labels[1], 'Body', hi ? 'Label/On accent' : 'Label/Secondary', { name: 'Shortcut' }),
-      ]);
+      ].filter(Boolean));
     } });
   }
   return variants('Menu item', list, { cols: 3, fill: 'Background/Menu' });
 }
 
 function menuSet(itemSet) {
-  const sep = () => hbox({ name: 'Separator', w: 240, h: 11, pad: [0, 10] }, [[rect(220, 1, 'Separator'), { fillW: true }]]);
-  const item = (label, shortcut, state = 'Default', type = 'Plain') => {
-    const i = inst(itemSet, { Type: type, State: state });
-    const t = i.findOne((n) => n.name === 'Label'); if (t) t.characters = label;
-    const s = i.findOne((n) => n.name === 'Shortcut'); if (s) s.characters = shortcut;
-    return i;
+  const sep = () => hbox({ name: 'Separator', w: 240, h: 11, pad: [0, 11] }, [[rect(218, 1, 'Separator'), { fillW: true }]]);
+  const item = (label, state = 'Default', type = 'Plain') => ({ label, state, type });
+  // As the system does: as wide as the longest label, and room for checkmarks only when an item has one.
+  const menu = (items) => {
+    const rows = items.filter((i) => i.label);
+    const checks = rows.some((r) => r.type === 'Checked');
+    const labelWidth = (label) => { const t = text(label, 'Body'); const w = t.width; t.remove(); return w; };
+    const w = Math.ceil(Math.max(...rows.map((r) => labelWidth(r.label)))) + (checks ? 36 : 23);
+    return vbox({ component: true, pad: 5, radius: 12, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(8, 24, 0.2)] }, items.map((i) => {
+      const node = i.label ? inst(itemSet, { Type: i.type, State: i.state, 'Checkmark room': checks ? 'Yes' : 'No' }) : i;
+      if (i.label) {
+        node.findOne((n) => n.name === 'Label').characters = i.label;
+        const s = node.findOne((n) => n.name === 'Shortcut'); if (s) s.visible = false;
+      }
+      node.resize(w, node.height);
+      return node;
+    }));
   };
-  const menu = (items) => vbox({ component: true, pad: 5, radius: 12, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(8, 24, 0.2)] }, items);
   const list = [
     { props: { Context: 'Episode' }, build: () => menu([
-      item('Play', ''), item('Play Next', '', 'Highlighted'), item('Add to Queue', ''), sep(),
-      item('Mark as Played', ''), item('Remove from Inbox', ''), item('Favorite', ''), sep(),
-      item('Download', ''), sep(),
-      item('Show Notes', ''), item('Copy Link', ''),
+      item('Play'), item('Play Next', 'Highlighted'), item('Add to Queue'), sep(),
+      item('Mark as Played'), item('Remove from Inbox'), item('Favorite'), sep(),
+      item('Download'), sep(),
+      item('Show Notes'), item('Copy Link'),
     ]) },
     { props: { Context: 'Several episodes' }, build: () => menu([
-      item('Play Next', '', 'Highlighted'), item('Add to Queue', ''), sep(),
-      item('Mark as Played', ''), item('Remove from Inbox', ''), item('Favorite', ''), sep(),
-      item('Download', ''),
+      item('Play Next', 'Highlighted'), item('Add to Queue'), sep(),
+      item('Mark as Played'), item('Remove from Inbox'), item('Favorite'), sep(),
+      item('Download'),
     ]) },
     { props: { Context: 'Queue episode' }, build: () => menu([
-      item('Play', ''), item('Play Next', ''), sep(),
-      item('Move Up', '', 'Highlighted'), item('Move Down', ''), sep(),
-      item('Mark as Played', ''), item('Remove from Queue', ''), item('Favorite', ''), sep(),
-      item('Download', ''), sep(),
-      item('Show Notes', ''), item('Copy Link', ''),
+      item('Play'), item('Play Next'), sep(),
+      item('Move Up', 'Highlighted'), item('Move Down'), sep(),
+      item('Mark as Played'), item('Remove from Queue'), item('Favorite'), sep(),
+      item('Download'), sep(),
+      item('Show Notes'), item('Copy Link'),
     ]) },
-    { props: { Context: 'Speed' }, build: () => menu(['0.8×', '1×', '1.2×', '1.5×', '1.75×', '2×'].map((v) => item(v, '', v === '1.5×' ? 'Highlighted' : 'Default', v === '1.2×' ? 'Checked' : 'Plain')).concat([sep(), item('Use for This Podcast', '')])) },
-    { props: { Context: 'Sleep timer' }, build: () => menu([item('Off', '', 'Default', 'Checked'), sep(), ...['In 5 Minutes', 'In 15 Minutes', 'In 30 Minutes', 'In 45 Minutes', 'In 1 Hour'].map((v) => item(v, '', v === 'In 15 Minutes' ? 'Highlighted' : 'Default')), item('At End of Episode', '')]) },
-    { props: { Context: 'Sort' }, build: () => menu([item('Manual Order', '', 'Default', 'Checked'), sep(), item('Newest First', '', 'Highlighted'), item('Oldest First', ''), item('Shortest First', ''), item('Podcast Name', ''), sep(), item('Lock Queue', '')]) },
-    { props: { Context: 'Podcast' }, build: () => menu([item('Refresh', ''), item('Mark All as Played', ''), sep(), item('Podcast Settings…', ''), item('Copy Feed Address', ''), sep(), item('Unsubscribe…', '', 'Default', 'Destructive')]) },
+    { props: { Context: 'Speed' }, build: () => menu(['0.8×', '1×', '1.2×', '1.5×', '1.75×', '2×'].map((v) => item(v, v === '1.5×' ? 'Highlighted' : 'Default', v === '1.2×' ? 'Checked' : 'Plain')).concat([sep(), item('Use for This Podcast')])) },
+    { props: { Context: 'Sleep timer' }, build: () => menu([item('Off', 'Default', 'Checked'), sep(), ...['In 5 Minutes', 'In 15 Minutes', 'In 30 Minutes', 'In 45 Minutes', 'In 1 Hour'].map((v) => item(v, v === 'In 15 Minutes' ? 'Highlighted' : 'Default')), item('At End of Episode')]) },
+    { props: { Context: 'Sort' }, build: () => menu([item('Manual Order', 'Default', 'Checked'), sep(), item('Newest First', 'Highlighted'), item('Oldest First'), item('Shortest First'), item('Podcast Name'), sep(), item('Lock Queue')]) },
+    { props: { Context: 'Podcast' }, build: () => menu([item('Refresh'), item('Mark All as Played'), sep(), item('Podcast Settings…'), item('Copy Feed Address'), sep(), item('Unsubscribe…', 'Default', 'Destructive')]) },
   ];
   return variants('Menu', list, { cols: 3, gapX: 32 });
 }
@@ -667,25 +679,31 @@ function glassGroup(items, component = false) {
       it.menu ? icon('chevron.down', 8, 'Label/Primary', 10) : null,
     ])));
 }
-const TOOLBAR_GAP = 8, SEARCH_MIN = 172, SEARCH_MAX = 326;
-// The window's toolbar at any width, as the system lays it out: search shrinks, then becomes a button, and when even that
-// doesn't fit, Refresh, Add and Notes move into the » menu.
+const TOOLBAR_GAP = 8, TITLE_ROOM = 90, SEARCH_MIN = 172, SEARCH_MAX = 326;
+// The window's toolbar at any width, as measured on macOS 27: search shrinks, then becomes a button. When even that
+// doesn't fit, items move into the » menu one at a time from the right: Notes, Add, Refresh, Lock.
 function toolbarBar({ title = 'Inbox', subtitle = '20 episodes', state = 'Default', width = 660, component = false, inspector = false, padLeft = 20 }) {
   const refreshing = state === 'Refreshing', locked = state === 'Locked';
   const lines = [text(title, subtitle ? 'Headline' : 'Title 3', 'Label/Primary', { name: 'Title', weight: subtitle ? undefined : 'Semibold' }),
     subtitle ? text(refreshing ? 'Updating 12 of 40…' : subtitle, 'Subheadline', 'Label/Secondary', { name: 'Subtitle' }) : null].filter(Boolean);
   const lead = state === 'With sort' || locked ? [glassGroup([{ sym: 'arrow.up.arrow.down', menu: true, disabled: locked }]), glassGroup([{ sym: locked ? 'lock.fill' : 'lock.open', on: locked }])] : [];
-  const actions = glassGroup([{ sym: 'arrow.clockwise', spinner: refreshing }, { sym: 'plus' }, { sym: 'sidebar.trailing' }]);
+  const actionItems = [{ sym: 'arrow.clockwise', spinner: refreshing }, { sym: 'plus' }, { sym: 'sidebar.trailing' }];
+  let actions = glassGroup(actionItems);
   const titleW = Math.max(...lines.map((l) => l.width));
   const room = (nodes) => width - padLeft - TOOLBAR_GAP - titleW - nodes.reduce((sum, n) => sum + n.width + TOOLBAR_GAP, 0);
   const free = room([...lead, actions]);
-  const search = free >= SEARCH_MIN
+  const search = free >= SEARCH_MIN + 100 + 16 * lead.length
     ? searchField(state === 'Search' ? 'Filled' : 'Empty', { value: 'price', width: Math.round(Math.min(SEARCH_MAX, Math.max(SEARCH_MIN, free - 100))) })
     : glassGroup([{ sym: 'magnifyingglass' }]);
-  const overflow = free < 36 + TOOLBAR_GAP;
-  if (overflow) actions.remove();
+  const button = 36 + TOOLBAR_GAP;
+  const overflow = free < button + TITLE_ROOM;
+  while (overflow && (actions || lead.length > 1) && room([...lead, actions].filter(Boolean)) < 2 * button + TITLE_ROOM) {
+    if (!actions) { lead.pop().remove(); continue; }
+    actions.remove(); actionItems.pop();
+    actions = actionItems.length ? glassGroup(actionItems) : null;
+  }
   return hbox({ component, name: 'Toolbar', w: width, h: 52, pad: [0, TOOLBAR_GAP, 0, padLeft], gap: TOOLBAR_GAP, fill: inspector ? 'Background/Toolbar' : null }, [
-    [vbox({ name: 'Titles', gap: 0 }, lines), { grow: 1 }], ...lead, overflow ? glassGroup([{ sym: 'chevron.right.2' }]) : actions, search,
+    [vbox({ name: 'Titles', gap: 0 }, lines), { grow: 1 }], ...lead, actions, overflow ? hbox({ name: 'Overflow', pad: [0, 0, 0, 19] }, [glassGroup([{ sym: 'chevron.right.2' }])]) : null, search,
   ]);
 }
 function toolbarSet() {
@@ -787,7 +805,7 @@ function buildComponents(page) {
     componentSection('Mini player', 'The panel under the menu bar item. Playback keeps going when the main window is closed.', S.miniPlayer, ['Opens from the menu bar icon; Escape or a click outside closes it.']),
     componentSection('Notification', 'System notifications, sent only when the listener turns them on in Settings.', S.notification, ['Group new episodes into one notification per refresh.']),
     componentSection('Drop overlay', 'Shown over the window while an OPML file is dragged over it.', S.dropOverlay, []),
-    componentSection('Drag preview', 'What follows the pointer when episodes are dragged: one card for a single episode, a stack with a count for more.', S.dragPreview, []),
+    componentSection('Drag preview', 'What follows the pointer when episodes are dragged: the rows themselves, slightly see-through, with a count when there are several. The system draws it.', S.dragPreview, []),
     componentSection('Storage meter', 'How much disk the downloads use, in Settings › Advanced and the Downloads view.', S.storage, []),
   ];
   placePairs(page, sections, { title: 'Components', subtitle: 'Every control and app element with its sizes and states. The light column holds the component sets; the dark column shows instances of the same variants.' });

@@ -101,14 +101,24 @@ function dropOverlaySet() {
   return variants('Drop overlay', [{ props: { Type: 'Import OPML' }, build: () => dropOverlay(true) }], { fill: 'Background/Content' });
 }
 
-function dragPreview({ items = 3, title = 'Why prices feel higher…', seed = 0, label = 'PM', component = false } = {}) {
-  const card = (dx, dy, op) => [box({ name: 'Card', w: 300, h: 44, radius: 8, fill: 'Background/Content', stroke: 'Separator', effects: [shadow(4, 12, 0.18)], opacity: op, dir: 'h', gap: 8, pad: [0, 8] }, [artImage(28, seed, label), text(title, 'Body')]), { abs: [dx, dy] }];
-  if (items === 1) return box({ component, name: 'Drag preview', w: 300, h: 44 }, [card(0, 0, 1)]);
-  return box({ component, name: 'Drag preview', w: 320, h: 64 }, [card(12, 12, 0.6), card(6, 6, 0.8), card(0, 0, 1),
-    [hbox({ h: 20, pad: [0, 7], radius: 10, fill: 'System/Red' }, [text(String(items), 'Subheadline', 'Label/On accent', { weight: 'Bold' })]), { abs: [288, -6] }]]);
+// The rows being dragged, as the system lifts them out of the list. `rows` holds what each episodeRow shows.
+function dragPreview({ rows = [{}], width = 560, component = false } = {}) {
+  const h = rows.length * 56;
+  return box({ component, name: 'Drag preview', w: width - 20, h }, [
+    [box({ name: 'Rows', w: width - 20, h, radius: 8, clip: true, fill: 'Selection/Focused', opacity: 0.9, effects: [shadow(8, 24, 0.25)] },
+      rows.map((r, i) => [episodeRow({ status: 'Unplayed', queued: false, ...r, state: 'Selected', component: false, width }), { abs: [-10, i * 56] }])), { abs: [0, 0] }],
+    rows.length > 1 ? [hbox({ name: 'Count', w: 18, h: 18, radius: 9, justify: 'center', fill: 'System/Red' }, [text(String(rows.length), 'Subheadline', 'Label/On accent', { weight: 'Bold' })]), { abs: [180, h / 2 - 9] }] : null,
+  ].filter(Boolean));
+}
+// Where dragged rows will land: a ring at the leading edge and a line, `width` being the list's.
+function insertionLine(width) {
+  return hbox({ name: 'Insertion line', w: width, h: 8, pad: [0, 11, 0, 8] }, [
+    box({ name: 'Ring', w: 8, h: 8, radius: 4, stroke: 'Selection/Focused', strokeWeight: 2 }, []),
+    [rect(width - 27, 2, 'Selection/Focused'), { grow: 1 }],
+  ]);
 }
 function dragPreviewSet() {
-  return variants('Drag preview', [1, 3].map((items) => ({ props: { Items: String(items) }, build: () => dragPreview({ items, component: true }) })), { fill: 'Background/Content', pad: 32 });
+  return variants('Drag preview', [1, 2].map((items) => ({ props: { Items: String(items) }, build: () => dragPreview({ rows: [{}, { title: 'The science of second chances', podcast: 'Hidden Brain', seed: 2, label: 'HI' }].slice(0, items), component: true }) })), { fill: 'Background/Content', pad: 32 });
 }
 
 function storageMeter(state, component = false, w = 480) {
