@@ -8,6 +8,9 @@ lockfile = true
 actionlint = "1.7.12"
 betterleaks = "2.0.3"
 hk = "2.18.0"
+# Node and the OpenPencil CLI build the design kit (`mise run design`).
+node = "26.13.1"
+"npm:@open-pencil/cli" = "0.19.0"
 shellcheck = "0.12.0"
 
 [env]
@@ -69,6 +72,18 @@ xcodebuild -project MacAntPod.xcodeproj -scheme MacAntPod -derivedDataPath "$DER
 description = "Build the app and open it"
 depends = ["build"]
 run = 'open "$DERIVED_DATA/Build/Products/Debug/MacAntPod.app"'
+
+[tasks.design]
+description = "Rebuild design/MacAntPod.fig from the scripts in design/kit"
+run = "design/kit/build.sh"
+
+[tasks.design-preview]
+description = "Render frames of the last design build by name, for example: mise run design-preview -- \"2.6  Queue · Light\""
+run = "node design/kit/preview.mjs"
+
+[tasks.design-symbols]
+description = "Add SF Symbols to the design kit, for example: mise run design-symbols -- star.circle"
+run = "node design/kit/add-symbols.mjs"
 
 [tasks.xcode]
 description = "Open the project in Xcode"

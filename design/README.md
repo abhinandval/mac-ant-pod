@@ -31,6 +31,27 @@ Screens are numbered so issues and pull requests can point to one, for example "
 - **Decoration has a job.** Gradients only stand in for podcast artwork and the desktop. Shadows and blur belong to system surfaces: windows, menus, popovers, sheets and glass.
 - **New things start here.** Add a new component, with its states, before using it in a screen.
 
+## Rebuilding the file
+
+`MacAntPod.fig` is generated, so change the scripts in `kit/` rather than editing the file by hand, and commit both. Edits made in OpenPencil are lost at the next rebuild.
+
+| Command | What it does |
+| --- | --- |
+| `mise run design` | Rebuild `MacAntPod.fig` (about 3 minutes) and render page previews into `kit/out/preview` |
+| `mise run design-preview -- "2.6  Queue · Light"` | Render frames of the last build by their exact names |
+| `mise run design-symbols -- star.circle` | Add SF Symbols to `kit/icons.js` |
+
+The scripts run against OpenPencil's Figma-style plugin API and are concatenated in the order listed in `kit/build.sh`:
+
+- `lib.js`: layout and text helpers, and `placePairs`, which puts each light frame beside its dark twin.
+- `tokens.js`: color, text, spacing and radius variables.
+- `foundations.js`, `components.js`, `components-more.js`, `patterns.js`: the kit pages.
+- `screens-kit.js`: window, sidebar, sheet and desktop builders for screens.
+- `screens-pages.js`, `screens-adaptive.js`: the numbered screens.
+- `main.js`: builds the pages in order.
+
+To add a screen, add a `screen(...)` entry to a page builder; it is drawn in light and dark automatically. Add a component as a builder plus a `variants(...)` set in `components.js`, then use it in screens. After adding a symbol, check it in a build: layered symbols such as `square.and.arrow.up` can't be drawn as one outline.
+
 ## Known limits
 
 - The kit renders SF Pro through OpenPencil's "System Font". It shows SF Symbols as vector outlines exported from macOS. A few layered symbols can't be drawn as a single outline, so the kit uses clean alternatives such as `arrow.down.doc` for import and `square.grid.2x2` for Subscriptions.

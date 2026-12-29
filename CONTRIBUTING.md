@@ -26,6 +26,7 @@ Every project script is a mise task, so add new ones to `mise.toml`:
 | `mise run test` | Test `PodcastCore` |
 | `mise run build` | Build the app |
 | `mise run xcode` | Open the project in Xcode |
+| `mise run design` | Rebuild the design file from `design/kit` (see [its README](design/README.md)) |
 
 ## Making a change
 
