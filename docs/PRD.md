@@ -1,6 +1,6 @@
 # PRD: MacAntPod, a native Mac podcast app inspired by AntennaPod
 
-Status: approved 2026-12-24. Phases 1 and 2 are built; phase 3, interface design, is in progress.
+Status: approved 2026-12-24. Phases 1 to 4 are built; phase 5, downloads, is next.
 
 ## 1. Problem
 
@@ -33,6 +33,7 @@ Rules to keep:
 - History holds every episode the listener has heard, even partly, most recent first. Marking an episode played by hand doesn't add it.
 - Playing an episode that isn't queued puts it at the front of the Queue.
 - After the last episode in the Queue, playback stops, even if earlier ones remain.
+- The next and previous media keys skip forward and back within the episode, not to another one.
 - "Delete after playing" is off until the user turns it on.
 
 ## 4. Version 1 scope
@@ -87,17 +88,18 @@ Each phase ends with a usable app and merges to `main` on its own. Phases with n
 
 1. **Listen (built):** add a feed, list episodes, stream, resume position, media keys.
 2. **Triage (built):** Inbox, Queue, played state, keyboard shortcuts, OPML, podcast search, show notes.
-3. **Interface design:** a UI kit (tokens, components and their states, patterns) and the screen designs, in `design/`. Review the built screens against it and Apple's guidelines, and hand-test what Milestone 2 left untested. Later phases build their screens from the kit.
-4. **Episode views:** All Episodes, Favorites and History.
+3. **Interface design (built):** a UI kit (tokens, components and their states, patterns) and the screen designs, in `design/`, with the built screens reviewed against it and Apple's guidelines. Later phases build their screens from the kit.
+4. **Episode views (built):** All Episodes, Favorites and History.
 5. **Downloads:** download, pause, resume, retry and delete; a Downloads view; offline playback. Downloading also queues the episode.
 6. **Cleanup:** "Delete after playing" (off by default), the episode limit, and cleanup that never removes favorites or queued episodes. Needs 4 and 5.
 7. **Scheduled refresh:** a Settings window, refresh every 12 hours, and catching up on launch and wake.
-8. **Per-podcast settings:** new-episode action, speed, skip intro and outro, keep updated, and where new queue items go. Needs 7.
+8. **Podcast screen and settings:** the podcast header with its actions and feed error (kit screens 2.18, 2.19 and 5.14), and per-podcast settings: new-episode action, speed, skip intro and outro, keep updated, and where new queue items go. Needs 7.
 9. **Auto-download:** new episodes pass through the Inbox, download, then join the Queue. A failed download stays in the Inbox with its error. Then the private-feed effort check. Needs 5, 6 and 8.
 10. **Listening tools:** chapters and a sleep timer.
 11. **Menu bar mini player.**
-12. **Accessibility pass:** VoiceOver and keyboard review of every screen.
-13. **Release:** GitHub repository with working CI, a notarized beta, then Homebrew. Adds the app icon.
+12. **Remaining kit screens:** what the kit draws and the app still lacks: episode counts under the window title, the Inbox grouped by day, the Subscriptions grid, episode counts per podcast in the sidebar, Manual Order in the Queue's sort menu, import progress with a Stop button, and an import summary only when something needs attention. Then compare every kit screen with the app, so that nothing is missed.
+13. **Accessibility and final checks:** VoiceOver and keyboard review of every screen, the hover and pressed looks of controls against the kit, and playback through a real AirPlay device.
+14. **Release:** GitHub repository with working CI, a notarized beta, then Homebrew. Adds the app icon.
 
 ## 8. Success measures
 
