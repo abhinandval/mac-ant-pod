@@ -17,9 +17,9 @@ const EPISODES = [
   ['A map of everything', 'Radiolab', 5, 'RL'],
 ];
 // Rows in patterns and screens use the same builder as the Episode row component, with real content.
-function row(i, status = 'Unplayed', state = 'Default', width = 760, artwork = true, queued = false) {
+function row(i, status = 'Unplayed', state = 'Default', width = 760, artwork = true, queued = false, favorite = false) {
   const [title, podcast, seed, label] = EPISODES[i % EPISODES.length];
-  return episodeRow({ state, status, title, podcast, seed, label, queued, date: `${24 - i} Dec 2026`, component: false, width, artwork });
+  return episodeRow({ state, status, title, podcast, seed, label, queued, favorite, date: `${24 - i} Dec 2026`, component: false, width, artwork });
 }
 
 function patternFrame(title, mode, content, w = 760) {
@@ -47,7 +47,7 @@ function buildPatterns(page) {
       patternFrame('Multiple selection', mode, [row(0, 'Unplayed', 'Selected'), row(1, 'Unplayed', 'Selected'), row(2, 'Unplayed'), row(3, 'In progress')]),
       vbox({ name: 'Shortcuts', gap: 8, w: 440 }, [
         text('Triage keys', 'Headline', 'Doc/Text'),
-        ...[['⌘↩', 'Add to the queue'], ['⇧⌘↩', 'Play next'], ['Delete', 'Remove from the Inbox or Queue'], ['⌘D', 'Download (planned)'], ['⇧⌘U', 'Mark as played'], ['Space', 'Play or pause'], ['⌘Z', 'Undo the last action']].map(([k, d]) =>
+        ...[['⌘↩', 'Add to the queue'], ['⇧⌘↩', 'Play next'], ['Delete', 'Remove from the Inbox or Queue'], ['⇧⌘U', 'Mark as played'], ['⇧⌘F', 'Favorite or unfavorite'], ['⌘D', 'Download (planned)'], ['Space', 'Play or pause'], ['⌘Z', 'Undo the last action']].map(([k, d]) =>
           hbox({ gap: 12 }, [hbox({ mode, w: 64 }, [setTexts(inst(COMPONENT_SETS.keycap, { Key: '⌘' }), { Key: k })]), text(d, 'Body', 'Doc/Text')])),
       ]),
     ]),
@@ -81,9 +81,9 @@ function buildPatternsExtra(page, frames) {
       hbox({ mode, pad: 24, fill: 'Background/Window', radius: 12 }, [inst(COMPONENT_SETS.menu, { Context: 'Episode' })]),
       vbox({ gap: 8, w: 560 }, [text('Menu bar', 'Headline', 'Doc/Text'), ...[
         ['File', 'Add Podcast… ⌘N · Refresh All ⌘R · Import Subscriptions… · Export Subscriptions…'],
-        ['Edit', 'Undo ⌘Z · Select All ⌘A'],
-        ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Show Inspector ⌃⌘I · Downloads ⌘4 (planned)'],
-        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Download ⌘D and Favorite (planned)'],
+        ['Edit', 'Undo ⌘Z · Select All ⌘A · Find ⌘F'],
+        ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Favorites ⌘4 · History ⌘5 · Downloads ⌘6 (planned) · Show Inspector ⌃⌘I'],
+        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned)'],
         ['Playback', 'Play/Pause Space · Skip Forward ⇧⌘→ · Skip Back ⇧⌘← · Speed · Sleep Timer (planned)'],
         ['Window, Help', 'Standard items'],
       ].map(([m, d]) => hbox({ gap: 12, align: 'start' }, [text(m, 'Body Emphasized', 'Doc/Text', { w: 100 }), text(d, 'Body', 'Doc/Muted', { w: 440 })]))]),

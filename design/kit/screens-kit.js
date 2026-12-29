@@ -55,7 +55,7 @@ function appWindow(mode, o = {}) {
 const centerX = (node, W = WIN_W) => Math.round((W - node.width) / 2);
 
 function episodes(w, rows) {
-  return rows.map(([i, status = 'Unplayed', state = 'Default', queued = false, artwork = true]) => row(i, status, state, w, artwork, queued));
+  return rows.map(([i, status = 'Unplayed', state = 'Default', queued = false, artwork = true, favorite = false]) => row(i, status, state, w, artwork, queued, favorite));
 }
 function dateHeader(w, t) {
   return hbox({ name: 'Date header', w, h: 28, pad: [0, 20] }, [text(t, 'Subheadline', 'Label/Secondary', { weight: 'Bold' })]);

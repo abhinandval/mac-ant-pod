@@ -93,7 +93,7 @@ function toolbarGroupSet() {
 }
 
 function segmentedSet() {
-  const labels = ['All', 'Unplayed', 'Downloaded'];
+  const labels = ['All', 'Unplayed', 'In progress'];
   const list = [];
   for (const state of ['Default', 'Disabled']) for (const sel of [0, 1, 2]) {
     list.push({ props: { Selected: labels[sel], State: state }, build: () =>
@@ -324,7 +324,7 @@ function artworkSet() {
 
 // Row width decides what fits: Regular (600+), Compact (420-599) and Narrow (below 420). The title and play button always stay.
 const rowDensity = (width) => (width >= 600 ? 'Regular' : width >= 420 ? 'Compact' : 'Narrow');
-function episodeRow({ state, status, artwork = true, queued = true, label = 'PM', seed = 0, title = 'Why prices feel higher than the numbers say', podcast = 'Planet Money', date = '24 Dec 2026', component = true, width = 760 }) {
+function episodeRow({ state, status, artwork = true, queued = true, favorite = false, label = 'PM', seed = 0, title = 'Why prices feel higher than the numbers say', podcast = 'Planet Money', date = '24 Dec 2026', component = true, width = 760 }) {
   const density = rowDensity(width);
   const sel = state === 'Selected';
   const playing = state === 'Now playing';
@@ -339,6 +339,8 @@ function episodeRow({ state, status, artwork = true, queued = true, label = 'PM'
   if (status === 'Downloading') meta.push(hbox({ gap: 6 }, [box({ w: density === 'Regular' ? 60 : 40, h: 4, radius: 2, fill: 'Control/Track', clip: true }, [[rect(density === 'Regular' ? 26 : 17, 4, fg('Accent'), { radius: 2 }), { abs: [0, 0] }]]), density === 'Regular' ? text('43%', 'Subheadline', fg('Label/Secondary')) : null]));
   if (status === 'Downloaded') meta.push(icon('arrow.down.circle.fill', 11, fg('Label/Secondary'), 14));
   if (status === 'Failed') meta.push(hbox({ gap: 4 }, [icon('exclamationmark.circle', 11, fg('Status/Error'), 14), text(density === 'Regular' ? 'Download failed' : 'Failed', 'Subheadline', fg('Label/Primary'))]));
+  // The star shows only on favorites; clicking it unmarks one. Marking is in the menus and ⇧⌘F.
+  if (favorite) meta.push(icon('star.fill', 11, fg('Status/Favorite'), 14));
   if (queued && density === 'Regular') meta.push(icon('list.number', 11, fg('Label/Secondary'), 14));
   if (status === 'Played') meta.push(icon('checkmark', 11, fg('Label/Secondary'), 14));
   else if (density !== 'Narrow') meta.push(text(duration, 'Subheadline', fg('Label/Secondary'), { name: 'Duration' }));
@@ -367,7 +369,10 @@ function episodeRowSet() {
   const list = [];
   const statuses = ['Unplayed', 'In progress', 'Played', 'Downloading', 'Downloaded', 'Failed'];
   for (const pair of [['Default', 'Now playing'], ['Selected', 'Selected unfocused']]) for (const status of statuses) for (const state of pair) {
-    list.push({ props: { Status: status, State: state }, build: () => episodeRow({ state, status }) });
+    list.push({ props: { Status: status, State: state, Favorite: 'No' }, build: () => episodeRow({ state, status }) });
+  }
+  for (const status of ['Unplayed', 'Played']) for (const state of ['Default', 'Selected']) {
+    list.push({ props: { Status: status, State: state, Favorite: 'Yes' }, build: () => episodeRow({ state, status, favorite: true }) });
   }
   return variants('Episode row', list, { cols: 2, gapX: 16, gapY: 8, fill: 'Background/Content' });
 }
@@ -516,7 +521,7 @@ function menuSet(itemSet) {
   const list = [
     { props: { Context: 'Episode' }, build: () => menu([
       item('Play', 'Space'), item('Play Next', '⇧⌘↩', 'Highlighted'), item('Add to Queue', '⌘↩'), sep(),
-      item('Mark as Played', '⇧⌘U'), item('Remove from Inbox', '⌘⌫'), item('Favorite', ''), sep(),
+      item('Mark as Played', '⇧⌘U'), item('Remove from Inbox', '⌘⌫'), item('Favorite', '⇧⌘F'), sep(),
       item('Download', '⌘D'), item('Delete Download', '', 'Disabled'), sep(),
       item('Show Notes', '⌃⌘I'), item('Copy Link', ''),
     ]) },
@@ -698,8 +703,8 @@ function buildComponents(page) {
       ['Place symbols are accent-colored; podcast rows show 20-point artwork.', 'Counts are unplayed (Inbox) or queued (Queue) episodes; hide zero.', 'A podcast whose refresh failed shows the warning symbol; its error is in the podcast view.']),
     componentSection('Sidebar header', 'Section title in the sidebar. Hover reveals the collapse chevron.', S.sidebarHeader, []),
     componentSection('Artwork', 'Podcast and episode artwork in five sizes. The radius is one eighth of the size. Placeholder shows while there is no image; Loading while it downloads.', S.artwork, ['Never stretch artwork; fill the square and clip.', 'Artwork is decorative for VoiceOver; the title carries the meaning.']),
-    componentSection('Episode row', 'The core list row, used in the Inbox, Queue, podcast and Episodes views. A blue dot and bold title mark unplayed episodes; the current episode shows a waveform and the accent.', S.episodeRow,
-      ['Artwork hides in a single podcast’s list, where it would repeat.', 'The status area shows, in order: download state, queued, then time left or played.', 'Every state is spoken: “Unplayed, 32 minutes, in the queue, downloaded.”', 'Selection follows the list focus: accent when focused, gray when not.'], { stack: true }),
+    componentSection('Episode row', 'The core list row, used in the Inbox, Queue, All Episodes, Favorites, History and podcast views. A blue dot and bold title mark unplayed episodes; the current episode shows a waveform and the accent.', S.episodeRow,
+      ['Artwork hides in a single podcast’s list, where it would repeat.', 'The status area shows, in order: download state, favorite, queued, then time left or played.', 'A yellow star marks a favorite; clicking it unmarks the episode. Mark one from the menus or with ⇧⌘F.', 'Every state is spoken: “Unplayed, 32 minutes, favorite, in the queue, downloaded.”', 'Selection follows the list focus: accent when focused, gray when not.'], { stack: true }),
     componentSection('List section header', 'Groups rows by date in long lists. Sticky headers use the bar material while content scrolls under them.', S.listHeader, []),
     componentSection('Podcast tile', 'Grid item in the Subscriptions view.', S.podcastTile, ['The subtitle shows new episodes, or the refresh error.']),
     componentSection('Search result row', 'A podcast found in the directory, with its subscribe action.', S.searchResult, []),
