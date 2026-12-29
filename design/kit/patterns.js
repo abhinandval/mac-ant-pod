@@ -89,7 +89,7 @@ function buildPatternsExtra(page, frames) {
         ['File', 'Add Podcast… ⌘N · Refresh All ⌘R · Refresh Podcast · Unsubscribe… · Import Subscriptions… · Export Subscriptions…'],
         ['Edit', 'Undo ⌘Z · Select All ⌘A · Find ⌘F'],
         ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Favorites ⌘4 · History ⌘5 · Downloads ⌘6 (planned) · Show Inspector ⌃⌘I'],
-        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Move Up ⌥⌘↑ · Move Down ⌥⌘↓ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned)'],
+        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Move Up ⌥⌘↑ · Move Down ⌥⌘↓ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned) · Show Notes · Copy Link'],
         ['Playback', 'Play/Pause Space · Skip Forward ⇧⌘→ · Skip Back ⇧⌘← · Speed · Sleep Timer (planned)'],
         ['Window, Help', 'Standard items'],
       ].map(([m, d]) => hbox({ gap: 12, align: 'start' }, [text(m, 'Body Emphasized', 'Doc/Text', { w: 100 }), text(d, 'Body', 'Doc/Muted', { w: 440 })]))]),
