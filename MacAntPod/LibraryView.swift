@@ -229,7 +229,7 @@ private struct PodcastRow: View {
             Spacer(minLength: 0)
             if let error = podcast.lastError {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(.orange)
                     .help(error)
                     .accessibilityLabel("Refresh failed: \(error)")
             }
