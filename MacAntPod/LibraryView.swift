@@ -118,7 +118,7 @@ struct LibraryView: View {
         }
         .fileExporter(
             isPresented: $model.isExporting, document: OPMLDocument(podcasts: model.podcasts),
-            contentType: .opml, defaultFilename: "MacAntPod Subscriptions"
+            contentType: .opml, defaultFilename: exportFilename
         ) { result in
             if case .failure(let error) = result { model.errorMessage = error.localizedDescription }
         }
@@ -148,6 +148,11 @@ struct LibraryView: View {
         let sidebar = columns == .detailOnly ? 0 : sidebarWidth
         let notes = showsNotes ? notesWidth : 0
         return max(500, sidebar + max(320 + notes, 420))
+    }
+
+    /// Dated, so several exports sort by when they were made, such as "MacAntPod Subscriptions 2026-12-29".
+    private var exportFilename: String {
+        String(localized: "MacAntPod Subscriptions \(Date.now.formatted(.iso8601.year().month().day()))")
     }
 
     /// Says when the queue's order is locked (screen 2.9); empty elsewhere.
