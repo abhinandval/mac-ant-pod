@@ -52,7 +52,7 @@ struct AppCommands: Commands {
         InspectorCommands()
         CommandMenu("Episode") {
             EpisodeActions(
-                browser: browser, episodes: browser.selected, showsShortcuts: true,
+                browser: browser, episodes: browser.selected, isInMenuBar: true,
                 leavesEditingKeys: model.isSearchFocused
             )
             // While the sheet is open, these keys belong to its text field.
@@ -77,35 +77,45 @@ struct AppCommands: Commands {
     }
 }
 
-/// The actions on episodes, shared by the Episode menu and the list's context menu.
+/// The actions on episodes, shared by the Episode menu and the list's context menu. The menu bar shows
+/// every command with its shortcut and dims what doesn't apply; a context menu leaves that out.
 struct EpisodeActions: View {
     let browser: EpisodeBrowser
     let episodes: [EpisodeSummary]
-    var showsShortcuts = false
+    var isInMenuBar = false
     /// Leaves ⌘⌫ to the text field that has focus, where it deletes to the start of the line.
     var leavesEditingKeys = false
 
     var body: some View {
-        Button("Play") { if let episode = episodes.first { browser.play(episode) } }
-            .disabled(episodes.count != 1)
+        command("Play", isAvailable: episodes.count == 1) {
+            if let episode = episodes.first { browser.play(episode) }
+        }
         Button("Play Next") { browser.playNext(episodes) }
             .keyboardShortcut(shortcut(.return, [.command, .shift]))
-        Button("Add to Queue") { browser.addToQueue(episodes) }
-            .keyboardShortcut(shortcut(.return, .command))
+        if isInMenuBar || browser.filter != .queue {
+            Button("Add to Queue") { browser.addToQueue(episodes) }
+                .keyboardShortcut(shortcut(.return, .command))
+        }
         Divider()
+        let allPlayed = episodes.allSatisfy(\.isPlayed)
+        Button(allPlayed ? "Mark as Unplayed" : "Mark as Played") { browser.setPlayed(!allPlayed, episodes) }
+            .keyboardShortcut(shortcut("u", [.command, .shift]))
         if let title = browser.removeTitle {
             Button(title) { browser.remove(episodes) }
                 .keyboardShortcut(leavesEditingKeys ? nil : shortcut(.delete, .command))
         }
-        let allPlayed = episodes.allSatisfy(\.isPlayed)
-        Button(allPlayed ? "Mark as Unplayed" : "Mark as Played") { browser.setPlayed(!allPlayed, episodes) }
-            .keyboardShortcut(shortcut("u", [.command, .shift]))
         let allFavorite = episodes.allSatisfy(\.isFavorite)
         Button(allFavorite ? "Remove from Favorites" : "Favorite") { browser.setFavorite(!allFavorite, episodes) }
             .keyboardShortcut(shortcut("f", [.command, .shift]))
     }
 
+    @ViewBuilder private func command(
+        _ title: LocalizedStringKey, isAvailable: Bool, action: @escaping () -> Void
+    ) -> some View {
+        if isAvailable || isInMenuBar { Button(title, action: action).disabled(!isAvailable) }
+    }
+
     private func shortcut(_ key: KeyEquivalent, _ modifiers: EventModifiers) -> KeyboardShortcut? {
-        showsShortcuts ? KeyboardShortcut(key, modifiers: modifiers) : nil
+        isInMenuBar ? KeyboardShortcut(key, modifiers: modifiers) : nil
     }
 }
