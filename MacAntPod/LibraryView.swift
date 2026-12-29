@@ -147,12 +147,11 @@ struct LibraryView: View {
     }
 
     /// The window stops shrinking where the open columns would no longer fit: the list keeps 320
-    /// points, and the player bar under the list and notes needs 420. Hiding the sidebar or notes lets
-    /// the window go narrower (screens 5.8 and 5.9).
+    /// points. Hiding the sidebar or notes lets the window go narrower (screens 5.8 and 5.9).
     private var minimumWidth: CGFloat {
         let sidebar = columns == .detailOnly ? 0 : sidebarWidth
         let notes = showsNotes ? notesWidth : 0
-        return max(500, sidebar + max(320 + notes, 420))
+        return max(500, sidebar + 320 + notes)
     }
 
     /// Dated, so several exports sort by when they were made, such as "MacAntPod Subscriptions 2026-12-29".
