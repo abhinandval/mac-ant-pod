@@ -41,10 +41,12 @@ struct EpisodeRow: View {
                     .fontWeight(isNew || isCurrent ? .semibold : .regular)
                     .foregroundStyle(episode.isPlayed ? .secondary : .primary)
                     .lineLimit(1)
+                    .help(episode.title)
                 HStack(spacing: 8) {
                     Text(subtitle).lineLimit(1)
                     if let progress {
-                        ProgressView(value: progress).frame(width: 40).tint(isSelected ? .primary : nil)
+                        ProgressView(value: progress).controlSize(.mini).frame(width: 40).tint(
+                            isSelected ? .primary : nil)
                     }
                 }
                 .font(.subheadline)
@@ -72,10 +74,12 @@ struct EpisodeRow: View {
             )
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .font(.title2)
+            .font(.system(size: 19))
+            .frame(width: 24)
             .foregroundStyle(isCurrent ? accent : AnyShapeStyle(.secondary))
         }
-        .padding(.vertical, 3)
+        // The system list adds 8 points, which makes the kit's 56-point row.
+        .frame(height: 48)
     }
 
     /// The tint, or on a selected row the selected text color, as the kit's selected rows show.
