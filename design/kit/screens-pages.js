@@ -197,7 +197,7 @@ function buildScreensSystem(page) {
     screen('4.9', 'Settings · Advanced', 'Storage, OPML export and import, and resetting downloads.', onDesk(advanced)),
     screen('4.10', 'Notification', 'New episodes, grouped per refresh, only if the listener turned notifications on.', (m) => desktop(m, { overlays: [[notification('New episodes'), WIN_W - 360, 36]] })),
     screen('4.11', 'About', 'Version, license and the promise: no accounts, ads or tracking.', onDesk(about)),
-    screen('4.12', 'Narrow window', 'Below 760 points the sidebar hides; the toolbar button brings it back over the content.', (m) => appWindow(m, { collapsed: true, width: 740, player: 'Playing', content: inboxContent() })),
+    screen('4.12', 'Narrow window', 'With the sidebar hidden, the window narrows to 500 points. The toolbar button brings the sidebar back beside the list.', (m) => appWindow(m, { collapsed: true, width: 740, player: 'Playing', content: inboxContent() })),
   ];
   placePairs(page, pairs, { title: 'Screens · Downloads, settings and system', subtitle: 'Downloads and storage, the Settings window, and the system surfaces the app appears in.', index: '4.1 Downloads · 4.2 Empty · 4.3 Failed details · 4.4 Disk almost full · 4.5 Clean up · 4.6–4.9 Settings: General, Playback, Downloads, Advanced · 4.10 Notification · 4.11 About · 4.12 Narrow window' });
 }

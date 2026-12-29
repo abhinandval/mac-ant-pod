@@ -42,11 +42,7 @@ function appWindow(mode, o = {}) {
     add(win, [p, { abs: [cx, H - 60] }]);
   }
   if (o.inspector) add(win, [o.inspector(H), { abs: [W - insW, 0] }]);
-  if (!o.collapsed || o.sidebarOverlay) {
-    const sb = sidebar({ selected: o.selected || 'Inbox', h: H - 16, ...(o.sidebar || {}) });
-    if (o.sidebarOverlay) sb.effects = [blur(40), shadow(8, 30, 0.25)];
-    add(win, [sb, { abs: [8, 8] }]);
-  }
+  if (!o.collapsed) add(win, [sidebar({ selected: o.selected || 'Inbox', h: H - 16, ...(o.sidebar || {}) }), { abs: [8, 8] }]);
   if (o.under) for (const [node, x, y] of o.under) add(win, [node, { abs: [x, y] }]);
   if (o.dim) add(win, [box({ name: 'Dimming', w: W, h: H, fill: 'Background/Overlay' }), { abs: [0, 0] }]);
   if (o.overlay) for (const [node, x, y] of o.overlay) add(win, [node, { abs: [x ?? Math.round((W - node.width) / 2), y ?? 60] }]);

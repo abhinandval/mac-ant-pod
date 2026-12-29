@@ -43,10 +43,10 @@ function tilingDiagram() {
 
 function rulesTable() {
   const rowsSpec = [
-    ['Window', 'Minimum 500 × 400 pt, so half-screen tiling works on the smallest density. Opens at 1100 × 720, shrunk to fit the visible screen; afterwards the size is restored.'],
+    ['Window', 'Minimum 500 × 400 pt, so half-screen tiling works on the smallest density. The minimum grows with the columns that are open, so nothing is squeezed; hiding the sidebar or notes lets the window go narrower. Opens at 1100 × 720, shrunk to fit the visible screen; afterwards the size is restored.'],
     ['Wide · 1200 pt and up', 'Sidebar, list and notes side by side.'],
     ['Regular · 760–1199 pt', 'Sidebar and list. Opening notes narrows the list, never below 320 pt; if it would, the window grows.'],
-    ['Compact · below 760 pt', 'The sidebar hides. The sidebar button and ⌃⌘S show it over the list; choosing a place hides it again.'],
+    ['Compact · below 760 pt', 'The sidebar stays until the listener hides it with the sidebar button or ⌃⌘S; it never hides or overlaps the list on its own. With it hidden, the window can narrow to 500 pt.'],
     ['Columns', 'Sidebar 180–300 pt (ideal 220). List at least 320 pt. Notes 260–400 pt (ideal 280). The user’s divider positions are restored.'],
     ['Episode rows', 'Regular 600+: everything. Compact 420–599: drop the queue symbol and download percentage; “Download failed” becomes “Failed”. Narrow below 420: the duration joins the subtitle. Title and play button always stay.'],
     ['Text', 'One line per field with the ending truncated, and the full text in a tooltip and in Notes. Web addresses truncate in the middle. Text never shrinks to fit.'],
@@ -103,8 +103,8 @@ function buildScreensAdaptive(page) {
     screen('5.3', 'Wide · 1280 × 800, notes open', 'Sidebar, list and notes side by side.', (m) => appWindow(m, { width: 1280, height: 800, player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
     screen('5.4', 'Regular · 1000 × 680', 'Sidebar and list, notes closed.', (m) => appWindow(m, { width: 1000, height: 680, player: 'Playing', content: inbox })),
     screen('5.5', 'Regular · 1000 × 680, notes open', 'Notes take room from the list, which drops to Compact rows; the player drops to Narrow.', (m) => appWindow(m, { width: 1000, height: 680, player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
-    screen('5.6', 'Compact · 720 × 600', 'Below 760 points the sidebar hides. The rows stay Regular; the sleep timer moves into More.', (m) => appWindow(m, { width: 720, height: 600, collapsed: true, player: 'Sleep timer', content: inbox })),
-    screen('5.7', 'Compact · sidebar shown over the list', 'The sidebar button or ⌃⌘S shows the sidebar on top of the list. Choosing a place or pressing Escape hides it.', (m) => appWindow(m, { width: 720, height: 600, collapsed: true, sidebarOverlay: true, player: 'Playing', content: inbox })),
+    screen('5.6', 'Compact · 720 × 600', 'The listener hid the sidebar to make room. The rows stay Regular; the sleep timer moves into More.', (m) => appWindow(m, { width: 720, height: 600, collapsed: true, player: 'Sleep timer', content: inbox })),
+    screen('5.7', 'Compact · sidebar shown again', 'The sidebar button or ⌃⌘S puts the sidebar back beside the list, never over it. If the columns need more room, the window widens.', (m) => appWindow(m, { width: 720, height: 600, player: 'Playing', content: inbox })),
     screen('5.8', 'Minimum · 500 × 400', 'The smallest window: Compact rows, a Narrow player, and the toolbar overflow menu.', (m) => appWindow(m, { width: 500, height: 400, collapsed: true, overflow: true, title: 'Inbox', player: 'Playing', content: inbox })),
     screen('5.9', 'Minimum with notes open · 620 × 480', 'The list keeps 320 points or more, so opening notes widens a minimum window. Rows go Narrow: the duration joins the subtitle.', (m) => appWindow(m, { width: 620, height: 480, collapsed: true, overflow: true, title: 'Inbox', player: 'Playing', inspector: (h) => notesInspector({ h }), content: inbox })),
     screen('5.10', 'Episode rows at three widths', 'The same five episodes as Regular, Compact and Narrow rows.', () => densityRows([640, 480, 340]),
