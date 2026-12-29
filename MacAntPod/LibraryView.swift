@@ -12,7 +12,7 @@ struct LibraryView: View {
     /// Measured, because these columns keep their width as the window narrows, and the listener can
     /// drag them wider.
     @State private var sidebarWidth: CGFloat = 220
-    @State private var notesWidth: CGFloat = 300
+    @State private var notesWidth: CGFloat = 280
 
     var body: some View {
         @Bindable var model = model
@@ -44,7 +44,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.width
             } action: {
@@ -74,7 +74,7 @@ struct LibraryView: View {
             .searchFocused($isSearchFocused)
             .inspector(isPresented: $showsNotes) {
                 ShowNotesView(browser: browser)
-                    .inspectorColumnWidth(min: 220, ideal: 300, max: 500)
+                    .inspectorColumnWidth(min: 260, ideal: 280, max: 400)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.width
                     } action: {

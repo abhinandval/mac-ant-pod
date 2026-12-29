@@ -19,9 +19,14 @@ struct MacAntPodApp: App {
                 }
             }
             // LibraryView sets its own minimum width, which grows with the columns it shows.
-            .frame(minHeight: 400)
+            // The 52-point toolbar comes on top, for a 400-point window (kit screen 5.8).
+            .frame(minHeight: 348)
         }
-        .defaultSize(width: 960, height: 640)
+        // Opens at the kit's size (screen 5.0), or as much of it as the screen has room for.
+        .defaultWindowPlacement { _, context in
+            let screen = context.defaultDisplay.visibleRect
+            return WindowPlacement(width: min(1100, screen.width), height: min(720, screen.height))
+        }
         .commands {
             if let model = delegate.model { AppCommands(model: model) }
         }
