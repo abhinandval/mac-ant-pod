@@ -37,6 +37,20 @@ Every project script is a mise task, so add new ones to `mise.toml`:
 4. A pull request needs passing checks and one maintainer's approval.
 5. We merge by rebase, never squash, so your commits land on `main` as you wrote them. Tidy them up before review.
 
+## Changing the interface: design first
+
+The design kit in [`design/`](design/README.md) is the source of truth for how the app looks and behaves on screen. Change the kit first, then the app, so the two never drift apart:
+
+1. **Decide.** Agree on the change in an issue: what it looks like, its states, and how it adapts to size.
+2. **Put it in the kit.** Change the scripts in `design/kit`, run `mise run design`, and render the affected screens with `mise run design-preview`.
+3. **Review the renders.** A maintainer looks at them. Fix what they find in the kit, render again, and repeat until it is approved.
+4. **Build the app** to match the approved kit, then compare a screenshot of the app with the render at the same window size.
+5. **Commit the design first.** The kit change goes in a commit before, or together with, the app change it describes.
+
+This holds when the trigger is something you found in the running app, such as a real column width or how SwiftUI behaves on resize. You may try things in the app to learn the facts, but put what you learn into the kit and get it reviewed before you commit the app change. Never adjust the interface in the app alone and update the kit later.
+
+**Pixel for pixel.** The kit and the app must look the same, pixel for pixel as far as possible: sizes, spacing, corner radius, colors, type and symbols. Any visible difference is a bug in one of them. Settle which side is right, fix the kit first if it is wrong, and then the app. For system controls the native control is right, so the kit's drawing is corrected to match it.
+
 ## Commits
 
 **Atomic.** Each commit makes one complete change, with its tests and docs, and passes `mise run check` on its own. If the subject needs an "and", split it. Keep refactoring apart from changes in behavior. `git add -p` helps, and the hooks check only what you staged.

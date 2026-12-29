@@ -30,6 +30,8 @@ Screens are numbered so issues and pull requests can point to one, for example "
 - **Readable color.** Status color goes on the symbol or the fill, never on the words: error, warning and accent-tinted text stays `Label/Primary`. Readable text uses `Label/Primary` or `Label/Secondary`. `Label/Tertiary` is for symbols, placeholders and shortcuts. Never lower the opacity of text the listener can still act on; 40% opacity means Disabled.
 - **Decoration has a job.** Gradients only stand in for podcast artwork and the desktop. Shadows and blur belong to system surfaces: windows, menus, popovers, sheets and glass.
 - **New things start here.** Add a new component, with its states, before using it in a screen.
+- **The kit leads the app.** Every interface change lands here first, is reviewed as renders, and only then reaches the app. [CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-interface-design-first) has the steps.
+- **Pixel for pixel.** A screen in the kit and the same screen in the app look the same, as closely as pixels allow. A visible difference is a bug. Where the kit draws a system control, the real control is right: measure it in the running app and correct the drawing.
 
 ## Rebuilding the file
 
@@ -57,4 +59,5 @@ To add a screen, add a `screen(...)` entry to a page builder; it is drawn in lig
 - The kit renders SF Pro through OpenPencil's "System Font". It shows SF Symbols as vector outlines exported from macOS. A few layered symbols can't be drawn as a single outline, so the kit uses clean alternatives such as `arrow.down.doc` for import and `square.grid.2x2` for Subscriptions.
 - OpenPencil's contrast lint still flags some text. Most of it uses macOS's own colors, which the app keeps: `Label/Secondary` (3.9:1 in light mode), placeholder text, accent links and destructive menu items. The rest are false alarms, such as a white count drawn for a selected row but checked against a plain background. The Accessibility section in Foundations lists them.
 - Liquid Glass is approximated with translucent fills and a background blur.
+- Apple's macOS UI kit (Figma and Sketch, from [Apple Design Resources](https://developer.apple.com/design/resources/)) is a reference only. Measure controls in it, or better in the running app, and draw them here with our own scripts. Never paste its components into this file: its license forbids extracting, copying or redistributing them, and this file is published under Apache 2.0.
 - SF Symbols and the system font are Apple's. They are licensed for mockups of apps on Apple platforms, so don't reuse them outside this project's designs.
