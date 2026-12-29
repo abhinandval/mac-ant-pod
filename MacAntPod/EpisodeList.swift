@@ -96,12 +96,12 @@ struct EpisodeList: View {
         switch browser.filter {
         case .inbox:
             ContentUnavailableView(
-                "Inbox Is Empty", systemImage: "tray",
-                description: Text("New episodes of your podcasts appear here."))
+                "Inbox Zero", systemImage: "tray",
+                description: Text("New episodes from your podcasts arrive here."))
         case .queue:
             ContentUnavailableView(
-                "Queue Is Empty", systemImage: "list.number",
-                description: Text("Add episodes to hear them one after another."))
+                "Nothing Queued", systemImage: "list.number",
+                description: Text("Add episodes from the Inbox with ⌘↩, or play one to start the queue."))
         case .favorites:
             ContentUnavailableView(
                 "No Favorites", systemImage: "star",

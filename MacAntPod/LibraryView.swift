@@ -54,11 +54,14 @@ struct LibraryView: View {
             Group {
                 if model.podcasts.isEmpty {
                     ContentUnavailableView {
-                        Label("No Podcasts", systemImage: "antenna.radiowaves.left.and.right")
+                        Label("No Podcasts Yet", systemImage: "antenna.radiowaves.left.and.right")
                     } description: {
-                        Text("Add a podcast, or import your subscriptions from another app as an OPML file.")
+                        Text(
+                            "Add a podcast, or import your subscriptions from AntennaPod or another app as an OPML file."
+                        )
                     } actions: {
                         Button("Add Podcast…") { model.isAddingPodcast = true }
+                            .buttonStyle(.borderedProminent)
                         Button("Import Subscriptions…") { model.isChoosingImport = true }
                             .disabled(model.isImporting)
                     }
