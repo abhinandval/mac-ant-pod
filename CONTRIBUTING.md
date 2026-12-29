@@ -19,6 +19,7 @@ Every project script is a mise task, so add new ones to `mise.toml`:
 | Command | What it does |
 | --- | --- |
 | `mise run start` | Build the app and open it |
+| `mise run start-test` | Build and open a copy with its own sandbox and library, for trying changes without touching yours |
 | `mise run check` | Everything a pull request must pass: lint, test and build |
 | `mise run fix` | Format code and fix what can be fixed automatically |
 | `mise run lint` | Check formatting, code rules, workflows and leaked secrets |

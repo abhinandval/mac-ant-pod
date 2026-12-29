@@ -85,6 +85,14 @@ run = "node design/kit/preview.mjs"
 description = "Add SF Symbols to the design kit, for example: mise run design-symbols -- star.circle"
 run = "node design/kit/add-symbols.mjs"
 
+[tasks.start-test]
+description = "Build and open a copy of the app with its own library, leaving yours untouched"
+run = '''
+xcodebuild -project MacAntPod.xcodeproj -scheme MacAntPod -derivedDataPath "$DERIVED_DATA/test" \
+  -destination 'platform=macOS,arch=arm64' -quiet build PRODUCT_BUNDLE_IDENTIFIER=io.github.macantpod.test
+open "$DERIVED_DATA/test/Build/Products/Debug/MacAntPod.app"
+'''
+
 [tasks.xcode]
 description = "Open the project in Xcode"
 run = "open MacAntPod.xcodeproj"
