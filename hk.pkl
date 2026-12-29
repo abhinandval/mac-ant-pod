@@ -18,7 +18,10 @@ steps {
   ["trailing-whitespace"] = Builtins.trailing_whitespace
   ["final-newline"] = Builtins.newlines
   ["merge-conflict"] = Builtins.check_merge_conflict
-  ["large-files"] = Builtins.check_added_large_files
+  // The design file is a binary OpenPencil document that can't be split, so it may exceed the limit.
+  ["large-files"] = (Builtins.check_added_large_files) {
+    exclude = List("design/*.fig")
+  }
   ["mise"] = Builtins.mise
   ["actionlint"] = Builtins.actionlint
   ["betterleaks"] = Builtins.betterleaks
