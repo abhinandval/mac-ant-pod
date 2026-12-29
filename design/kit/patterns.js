@@ -80,7 +80,7 @@ function buildPatternsExtra(page, frames) {
     hbox({ gap: 32, align: 'start' }, [
       hbox({ mode, pad: 24, fill: 'Background/Window', radius: 12 }, [inst(COMPONENT_SETS.menu, { Context: 'Episode' })]),
       vbox({ gap: 8, w: 560 }, [text('Menu bar', 'Headline', 'Doc/Text'), ...[
-        ['File', 'Add Podcast… ⌘N · Refresh All ⌘R · Import Subscriptions… · Export Subscriptions…'],
+        ['File', 'Add Podcast… ⌘N · Refresh All ⌘R · Refresh Podcast · Unsubscribe… · Import Subscriptions… · Export Subscriptions…'],
         ['Edit', 'Undo ⌘Z · Select All ⌘A · Find ⌘F'],
         ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Favorites ⌘4 · History ⌘5 · Downloads ⌘6 (planned) · Show Inspector ⌃⌘I'],
         ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned)'],

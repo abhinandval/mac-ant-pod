@@ -17,6 +17,8 @@ final class AppModel {
     var isAddingPodcast = false
     var isChoosingImport = false
     var isExporting = false
+    /// The podcast whose Unsubscribe confirmation is showing.
+    var podcastToRemove: Podcast?
     /// Whether the search field has focus; Find sets it to move there. While it is true, editing keys
     /// such as ⌘⌫ belong to the field, not to the menus.
     var isSearchFocused = false

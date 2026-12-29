@@ -6,7 +6,6 @@ struct LibraryView: View {
     @Environment(Player.self) private var player
     @Environment(\.undoManager) private var undoManager
     @AppStorage("showsNotes") private var showsNotes = false
-    @State private var podcastToRemove: Podcast?
     @FocusState private var isSearchFocused: Bool
     /// Follows the sidebar button, so the minimum width knows whether the sidebar is open.
     @State private var columns = NavigationSplitViewVisibility.all
@@ -40,7 +39,7 @@ struct LibraryView: View {
                             .contextMenu {
                                 Button("Refresh") { model.refresh(podcast) }
                                 Divider()
-                                Button("Unsubscribe…", role: .destructive) { podcastToRemove = podcast }
+                                Button("Unsubscribe…", role: .destructive) { model.podcastToRemove = podcast }
                             }
                     }
                 }
@@ -124,13 +123,13 @@ struct LibraryView: View {
         }
         .alert("Import Finished", message: $model.importSummary)
         .confirmationDialog(
-            "Unsubscribe from “\(podcastToRemove?.title ?? "")”?",
+            "Unsubscribe from “\(model.podcastToRemove?.title ?? "")”?",
             isPresented: Binding {
-                podcastToRemove != nil
+                model.podcastToRemove != nil
             } set: {
-                if !$0 { podcastToRemove = nil }
+                if !$0 { model.podcastToRemove = nil }
             },
-            presenting: podcastToRemove
+            presenting: model.podcastToRemove
         ) { podcast in
             Button("Unsubscribe", role: .destructive) { model.unsubscribe(podcast) }
         } message: { _ in
