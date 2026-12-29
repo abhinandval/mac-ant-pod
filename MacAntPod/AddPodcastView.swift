@@ -248,6 +248,8 @@ private struct ResultRow: View {
                     Text(author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
+            // Otherwise the row's line starts at the Subscribed label.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Spacer(minLength: 0)
             switch state {
             case .available:
