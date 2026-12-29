@@ -119,6 +119,14 @@ struct EpisodeActions: View {
             browser.selection = Set(episodes.map(\.id))
             showsNotes = true
         }
+        let link = episodes.count == 1 ? episodes.first?.webURL : nil
+        command("Copy Link", isAvailable: link != nil) {
+            guard let link else { return }
+            // As text too, because a URL alone can't be pasted into a text field.
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link.absoluteString, forType: .URL)
+            NSPasteboard.general.setString(link.absoluteString, forType: .string)
+        }
     }
 
     @ViewBuilder private func command(
