@@ -87,6 +87,8 @@ struct LibraryView: View {
             .toolbar {
                 if browser.filter == .queue {
                     ToolbarItemGroup { QueueControls(browser: browser) }
+                    // Keeps Lock out of the group beside it (kit: Toolbar).
+                    ToolbarSpacer(.fixed)
                 }
                 ToolbarItemGroup {
                     Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
