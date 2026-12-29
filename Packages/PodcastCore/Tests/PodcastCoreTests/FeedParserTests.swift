@@ -61,6 +61,34 @@ func item(_ name: String, guid: String? = nil, extra: String = "") -> String {
         #expect(feed.episodes[0].audioURL.absoluteString == "https://example.com/show/e.mp3")
     }
 
+    @Test func readsEpisodeLinksFromRSS() throws {
+        let feed = try FeedParser.parse(
+            rss(
+                item("Absolute", extra: "<link> https://example.com/one </link>")
+                    + item("Relative", extra: "<link>/two</link>")
+                    + item("Unsafe", extra: "<link>javascript:alert(1)</link>")
+                    + item("Missing"),
+                channel: "<title>Show</title><link>https://example.com</link>"), baseURL: base)
+        #expect(
+            feed.episodes.map(\.webURL?.absoluteString) == [
+                "https://example.com/one", "https://example.com/two", nil, nil,
+            ])
+    }
+
+    @Test func readsTheMainEpisodeLinkFromAtom() throws {
+        let feed = try FeedParser.parse(
+            Data(
+                """
+                <feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title><link href="https://a.example"/>
+                <entry><id>e1</id><title>E</title><link rel="enclosure" type="audio/mpeg" href="e.mp3"/>
+                <link rel="replies" href="https://a.example/e/comments"/><link href="https://a.example/e"/>
+                <link rel="alternate" hreflang="de" href="https://a.example/de/e"/>
+                <source><link href="https://other.example"/></source></entry></feed>
+                """.utf8), baseURL: base)
+        #expect(feed.websiteURL?.absoluteString == "https://a.example")
+        #expect(feed.episodes.map(\.webURL?.absoluteString) == ["https://a.example/e"])
+    }
+
     @Test func missingOrReusedGUIDsFallBackToAudioURL() throws {
         let feed = try FeedParser.parse(
             rss(item("A") + item("B", guid: "same") + item("C", guid: "same") + item("D", guid: "ok")), baseURL: base)

@@ -16,6 +16,8 @@ public struct ParsedEpisode: Equatable, Sendable {
     public var identity: String
     public var title: String
     public var audioURL: URL
+    /// The episode's web page, when the feed names one.
+    public var webURL: URL?
     public var notesHTML: String?
     public var publishedAt: Date?
     public var duration: Double?
@@ -131,8 +133,8 @@ private final class FeedParserDelegate: NSObject, XMLParserDelegate {
         case "link" where attributes["href"] != nil:
             if attributes["rel"] == "enclosure" {
                 setAudio(attributes["href"], type: attributes["type"])
-            } else if current == nil, attributes["rel"] ?? "alternate" == "alternate", path.count == 2 {
-                channel["link"] = attributes["href"]
+            } else if attributes["rel"] ?? "alternate" == "alternate" {
+                setAlternateLink(attributes["href"])
             }
         case "itunes:image" where current == nil:
             channelArtwork = attributes["href"] ?? channelArtwork
@@ -171,6 +173,16 @@ private final class FeedParserDelegate: NSObject, XMLParserDelegate {
         }
     }
 
+    /// Atom's link to the web page of the feed or entry it stands directly in.
+    private func setAlternateLink(_ address: String?) {
+        switch path.dropLast().last {
+        case "feed": channel["link"] = address
+        // An entry can list its page in several forms or languages; the first one is the main one.
+        case "entry": if current?.fields["link"] == nil { current?.fields["link"] = address }
+        default: break
+        }
+    }
+
     private func setAudio(_ address: String?, type: String?) {
         guard current != nil, current?.audioURL == nil, let url = resolve(address) else { return }
         let type = type?.lowercased() ?? ""
@@ -205,6 +217,7 @@ private final class FeedParserDelegate: NSObject, XMLParserDelegate {
                 identity: identity,
                 title: fields["title"] ?? fields["itunes:title"] ?? "Untitled episode",
                 audioURL: audioURL,
+                webURL: resolve(fields["link"]),
                 notesHTML: fields["content:encoded"] ?? fields["content"] ?? fields["description"]
                     ?? fields["summary"] ?? fields["itunes:summary"],
                 publishedAt: (fields["pubDate"] ?? fields["published"] ?? fields["updated"] ?? fields["dc:date"])

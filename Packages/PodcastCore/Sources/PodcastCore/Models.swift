@@ -26,6 +26,8 @@ public struct EpisodeSummary: Codable, Identifiable, Hashable, Sendable, Fetchab
     public var artworkURL: URL?
     public var title: String
     public var audioURL: URL
+    /// The episode's web page, or nil when its feed names none or hasn't been read since links were stored.
+    public var webURL: URL?
     public var publishedAt: Date
     public var duration: Double?
     public var position: Double

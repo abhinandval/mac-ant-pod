@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import PodcastCore
@@ -101,6 +102,47 @@ actor FakeServer {
         #expect(await server.requests.last?.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"")
         #expect(try await library.podcasts()[0].lastError == nil)
         #expect(try await library.episodes().count == 1)
+    }
+
+    @Test func refreshFollowsTheEpisodeLink() async throws {
+        await server.set(url, .init(body: rss(item("A", guid: "a", extra: "<link>https://example.com/a</link>"))))
+        try await service.subscribe(to: url)
+        #expect(try await library.episodes().map(\.webURL?.absoluteString) == ["https://example.com/a"])
+
+        await server.set(url, .init(body: rss(item("A", guid: "a", extra: "<link>https://example.com/b</link>"))))
+        try await service.refreshAll()
+        #expect(try await library.episodes().map(\.webURL?.absoluteString) == ["https://example.com/b"])
+    }
+
+    @Test func episodesStoredBeforeLinksGetThemAtTheNextRefresh() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let path = folder.appending(path: "library.sqlite").path
+        let old = try DatabaseQueue(path: path)
+        try Library.migrator.migrate(old, upTo: "v5 in progress")
+        try await old.write { [url] db in
+            try db.execute(
+                sql: """
+                    INSERT INTO podcast (id, feedURL, title, etag, lastModified, subscribedAt)
+                    VALUES (1, ?, 'Show', '"v1"', 'yesterday', '2026-01-01 00:00:00.000');
+                    INSERT INTO episode (id, podcastId, identity, title, audioURL, publishedAt, position)
+                    VALUES (7, 1, 'a', 'A', 'https://cdn.example.com/A.mp3', '2026-01-01 00:00:00.000', 42);
+                    """, arguments: [url])
+        }
+        try old.close()
+
+        let library = try Library(path: path)
+        #expect(try library.episode(id: 7)?.webURL == nil)
+
+        await server.set(url, .init(body: rss(item("A", guid: "a", extra: "<link>https://example.com/a</link>"))))
+        try await FeedService(library: library) { [server] in try await server.answer($0) }.refreshAll()
+        // With the old validators, the server could have answered that nothing changed.
+        let request = try #require(await server.requests.last)
+        #expect(request.value(forHTTPHeaderField: "If-None-Match") == nil)
+        #expect(request.value(forHTTPHeaderField: "If-Modified-Since") == nil)
+        let episode = try #require(try library.episode(id: 7))
+        #expect(episode.webURL?.absoluteString == "https://example.com/a" && episode.position == 42)
     }
 
     @Test func brokenCopyIsNotRememberedAsCurrent() async throws {

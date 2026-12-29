@@ -18,7 +18,7 @@ public final class Library: Sendable {
         try Self.migrator.migrate(database)
     }
 
-    private static var migrator: DatabaseMigrator {
+    static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in
             try db.create(table: "podcast") { t in
@@ -89,6 +89,12 @@ public final class Library: Sendable {
                 sql: "CREATE INDEX episode_in_progress ON episode (publishedAt) WHERE position > 0 AND playedAt IS NULL"
             )
         }
+        migrator.registerMigration("v6 episode links") { db in
+            try db.alter(table: "episode") { t in t.add(column: "webURL", .text) }
+            // Otherwise an unchanged feed would answer "not modified", and its episodes would never
+            // get their links.
+            try db.execute(sql: "UPDATE podcast SET etag = NULL, lastModified = NULL")
+        }
         return migrator
     }
 
@@ -96,8 +102,8 @@ public final class Library: Sendable {
 
     static let episodeQuery = """
         SELECT episode.id, episode.podcastId, podcast.title AS podcastTitle, podcast.artworkURL,
-               episode.title, episode.audioURL, episode.publishedAt, episode.duration,
-               episode.position, episode.lastPlayedAt, episode.playedAt,
+               episode.title, episode.audioURL, episode.webURL, episode.publishedAt,
+               episode.duration, episode.position, episode.lastPlayedAt, episode.playedAt,
                episode.isInInbox, episode.queuePosition, episode.favoritedAt
         FROM episode JOIN podcast ON podcast.id = episode.podcastId
         """
@@ -319,17 +325,19 @@ public final class Library: Sendable {
         let upsert = try db.makeStatement(
             sql: """
                 INSERT INTO episode
-                    (podcastId, identity, title, audioURL, notesHTML, publishedAt, duration, isInInbox)
-                VALUES (:podcast, :identity, :title, :audio, :notes, COALESCE(:published, :now), :duration,
+                    (podcastId, identity, title, audioURL, webURL, notesHTML, publishedAt, duration, isInInbox)
+                VALUES (:podcast, :identity, :title, :audio, :web, :notes, COALESCE(:published, :now), :duration,
                     COALESCE(:published > :subscribed, :undatedIsNew))
                 ON CONFLICT (podcastId, identity) DO UPDATE SET
-                    title = excluded.title, audioURL = excluded.audioURL, notesHTML = excluded.notesHTML,
+                    title = excluded.title, audioURL = excluded.audioURL, webURL = excluded.webURL,
+                    notesHTML = excluded.notesHTML,
                     publishedAt = COALESCE(:published, publishedAt), duration = COALESCE(excluded.duration, duration)
                 """)
         for episode in feed.episodes {
             try upsert.execute(arguments: [
                 "podcast": podcastID, "identity": episode.identity, "title": episode.title,
-                "audio": episode.audioURL.absoluteString, "notes": episode.notesHTML,
+                "audio": episode.audioURL.absoluteString, "web": episode.webURL?.absoluteString,
+                "notes": episode.notesHTML,
                 "published": episode.publishedAt, "now": now, "duration": episode.duration,
                 "subscribed": subscribedAt, "undatedIsNew": undatedIsNew,
             ])
