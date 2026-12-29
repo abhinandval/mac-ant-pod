@@ -69,6 +69,7 @@ struct LibraryView: View {
             // Below this, titles have no room; opening notes widens the window instead (screen 5.9).
             .frame(minWidth: 320)
             .navigationTitle(title)
+            .navigationSubtitle(subtitle)
             .searchable(text: $browser.search, placement: .toolbar, prompt: "Search Titles")
             .searchFocused($isSearchFocused)
             .inspector(isPresented: $showsNotes) {
@@ -85,7 +86,7 @@ struct LibraryView: View {
             }
             .toolbar {
                 if browser.filter == .queue {
-                    ToolbarItem { QueueOptions(browser: browser) }
+                    ToolbarItemGroup { QueueControls(browser: browser) }
                 }
                 ToolbarItemGroup {
                     Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
@@ -149,6 +150,11 @@ struct LibraryView: View {
         return max(500, sidebar + max(320 + notes, 420))
     }
 
+    /// Says when the queue's order is locked (screen 2.9); empty elsewhere.
+    private var subtitle: String {
+        model.browser.filter == .queue && model.browser.isQueueLocked ? String(localized: "Locked") : ""
+    }
+
     private var title: String {
         switch model.browser.filter {
         case .inbox: "Inbox"
@@ -161,20 +167,22 @@ struct LibraryView: View {
     }
 }
 
-private struct QueueOptions: View {
+/// Sorting and the order lock, side by side in the toolbar (screen 2.9).
+private struct QueueControls: View {
     @Bindable var browser: EpisodeBrowser
 
     var body: some View {
-        Menu("Queue Options", systemImage: "arrow.up.arrow.down") {
-            Section("Sort By") {
-                ForEach(QueueSort.allCases, id: \.self) { sort in
-                    Button(title(sort)) { browser.sortQueue(sort) }
-                }
+        Menu("Sort Queue", systemImage: "arrow.up.arrow.down") {
+            ForEach(QueueSort.allCases, id: \.self) { sort in
+                Button(title(sort)) { browser.sortQueue(sort) }
             }
-            .disabled(browser.isQueueLocked)
-            Toggle("Lock Order", isOn: $browser.isQueueLocked)
         }
-        .help("Sort the queue or lock its order")
+        .disabled(browser.isQueueLocked)
+        .help(browser.isQueueLocked ? "Unlock the queue to sort it" : "Sort the queue once")
+        Toggle(isOn: $browser.isQueueLocked) {
+            Label("Lock Order", systemImage: browser.isQueueLocked ? "lock.fill" : "lock.open")
+        }
+        .help(browser.isQueueLocked ? "Let the queue be reordered" : "Keep the queue in this order")
     }
 
     private func title(_ sort: QueueSort) -> LocalizedStringKey {
