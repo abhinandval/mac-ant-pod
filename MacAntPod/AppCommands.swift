@@ -40,18 +40,24 @@ struct AppCommands: Commands {
         }
         InspectorCommands()
         CommandMenu("Episode") {
-            EpisodeActions(browser: browser, episodes: browser.selected, showsShortcuts: true)
-                // While the sheet is open, these keys belong to its text field.
-                .disabled(browser.selection.isEmpty || model.isAddingPodcast)
+            EpisodeActions(
+                browser: browser, episodes: browser.selected, showsShortcuts: true,
+                leavesEditingKeys: model.isSearchFocused
+            )
+            // While the sheet is open, these keys belong to its text field.
+            .disabled(browser.selection.isEmpty || model.isAddingPodcast)
         }
         CommandMenu("Playback") {
             Group {
                 Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
                     .keyboardShortcut(.space, modifiers: [])
+                // In the search field, these keys select text instead.
                 Button("Skip Forward") { player.skip(Player.forwardInterval) }
-                    .keyboardShortcut(.rightArrow, modifiers: [.command, .shift])
+                    .keyboardShortcut(
+                        model.isSearchFocused ? nil : KeyboardShortcut(.rightArrow, modifiers: [.command, .shift]))
                 Button("Skip Back") { player.skip(-Player.backInterval) }
-                    .keyboardShortcut(.leftArrow, modifiers: [.command, .shift])
+                    .keyboardShortcut(
+                        model.isSearchFocused ? nil : KeyboardShortcut(.leftArrow, modifiers: [.command, .shift]))
             }
             .disabled(player.episode == nil || model.isAddingPodcast)
             Divider()
@@ -65,6 +71,8 @@ struct EpisodeActions: View {
     let browser: EpisodeBrowser
     let episodes: [EpisodeSummary]
     var showsShortcuts = false
+    /// Leaves ⌘⌫ to the text field that has focus, where it deletes to the start of the line.
+    var leavesEditingKeys = false
 
     var body: some View {
         Button("Play") { if let episode = episodes.first { browser.play(episode) } }
@@ -76,7 +84,7 @@ struct EpisodeActions: View {
         Divider()
         if let title = browser.removeTitle {
             Button(title) { browser.remove(episodes) }
-                .keyboardShortcut(shortcut(.delete, .command))
+                .keyboardShortcut(leavesEditingKeys ? nil : shortcut(.delete, .command))
         }
         let allPlayed = episodes.allSatisfy(\.isPlayed)
         Button(allPlayed ? "Mark as Unplayed" : "Mark as Played") { browser.setPlayed(!allPlayed, episodes) }

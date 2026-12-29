@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Environment(\.undoManager) private var undoManager
     @AppStorage("showsNotes") private var showsNotes = false
     @State private var podcastToRemove: Podcast?
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -57,6 +58,7 @@ struct LibraryView: View {
             }
             .navigationTitle(title)
             .searchable(text: $browser.search, placement: .toolbar, prompt: "Search Titles")
+            .searchFocused($isSearchFocused)
             .inspector(isPresented: $showsNotes) {
                 ShowNotesView(browser: browser).inspectorColumnWidth(min: 220, ideal: 300, max: 500)
             }
@@ -81,6 +83,7 @@ struct LibraryView: View {
         .task { await model.observePodcasts() }
         .task { await model.observeCounts() }
         .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }
+        .onChange(of: isSearchFocused) { model.isSearchFocused = isSearchFocused }
         .sheet(isPresented: $model.isAddingPodcast) { AddPodcastView() }
         .fileImporter(isPresented: $model.isChoosingImport, allowedContentTypes: [.opml, .xml]) {
             model.importSubscriptions(from: $0)

@@ -17,6 +17,8 @@ final class AppModel {
     var isAddingPodcast = false
     var isChoosingImport = false
     var isExporting = false
+    /// While the search field has focus, editing keys such as ⌘⌫ belong to it, not to the menus.
+    var isSearchFocused = false
     var importSummary: String?
     var errorMessage: String?
 
