@@ -77,6 +77,8 @@ final class EpisodeBrowser {
                 query.filter, playState: query.playState, titleContaining: query.search, limit: query.limit)
             for try await episodes in observation {
                 self.episodes = episodes
+                // A row that search or a filter hid can't be seen or acted on, so it stops being selected.
+                selection.formIntersection(episodes.map(\.id))
             }
         }
     }
