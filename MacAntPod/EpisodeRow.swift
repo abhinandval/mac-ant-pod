@@ -27,6 +27,8 @@ struct EpisodeRow: View {
     let density: RowDensity
     let isCurrent: Bool
     let isPlaying: Bool
+    /// A selected row's accent background would hide accent-colored marks.
+    let isSelected: Bool
     let togglePlay: () -> Void
     let unfavorite: () -> Void
 
@@ -41,7 +43,9 @@ struct EpisodeRow: View {
                     .lineLimit(1)
                 HStack(spacing: 8) {
                     Text(subtitle).lineLimit(1)
-                    if let progress { ProgressView(value: progress).frame(width: 40) }
+                    if let progress {
+                        ProgressView(value: progress).frame(width: 40).tint(isSelected ? .primary : nil)
+                    }
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -55,7 +59,7 @@ struct EpisodeRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .font(.subheadline)
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.yellow))
                     .help("Remove from Favorites")
             }
             status
@@ -69,10 +73,13 @@ struct EpisodeRow: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .font(.title2)
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .foregroundStyle(isCurrent ? accent : AnyShapeStyle(.secondary))
         }
         .padding(.vertical, 3)
     }
+
+    /// The tint, or on a selected row the selected text color, as the kit's selected rows show.
+    private var accent: AnyShapeStyle { isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint) }
 
     /// Not started yet; an episode in progress is no longer new.
     private var isNew: Bool { !episode.isPlayed && episode.position == 0 }
@@ -86,9 +93,9 @@ struct EpisodeRow: View {
 
     @ViewBuilder private var indicator: some View {
         if isCurrent {
-            Image(systemName: "waveform").font(.caption2).foregroundStyle(.tint)
+            Image(systemName: "waveform").font(.caption2).foregroundStyle(accent)
         } else if isNew {
-            Circle().fill(.tint).frame(width: 8, height: 8)
+            Circle().fill(accent).frame(width: 8, height: 8)
         } else {
             // Holds the column, so artwork lines up whether or not a row has an indicator.
             Color.clear
