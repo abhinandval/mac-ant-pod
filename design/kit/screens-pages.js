@@ -12,7 +12,7 @@ function addPodcastSheet(state) {
   const listH = SHEET_LIST_H;
   let body;
   if (state === 'Empty') body = centered(446, listH, vbox({ gap: 8, align: 'center' }, [icon('magnifyingglass', 28, 'Label/Tertiary', 40), text('Search Apple Podcasts by name,', 'Body', 'Label/Secondary'), text('or paste a feed address.', 'Body', 'Label/Secondary')]));
-  if (state === 'Searching') body = centered(446, listH, inst(COMPONENT_SETS.loading, { Type: 'Inline' }));
+  if (state === 'Searching') body = centered(446, listH, setTexts(inst(COMPONENT_SETS.loading, { Type: 'Inline' }), { Label: 'Searching…' }));
   if (state === 'Results') body = vbox({ gap: 0 }, [resultRow('Hidden Brain', 'Hidden Brain, Shankar Vedantam', 'Subscribed', 2, 'HI'), resultRow('Brain Matters', 'Science Weekly', 'Selected', 1, 'BM'), resultRow('The Brain Show', 'Public Radio', 'Subscribing', 4, 'BS'), resultRow('Big Brains', 'University Press', 'Default', 3, 'BB')]);
   if (state === 'No results') body = centered(446, listH, emptyView({ ...EMPTY_TYPES['No results'], w: 360 }));
   if (state === 'Unreachable') body = centered(446, listH, emptyView({ ...EMPTY_TYPES['Directory unreachable'], w: 360 }));
