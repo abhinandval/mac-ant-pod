@@ -1,6 +1,6 @@
 # PRD: MacAntPod, a native Mac podcast app inspired by AntennaPod
 
-Status: approved 2026-12-24. Milestones 1 and 2 are built.
+Status: approved 2026-12-24. Phases 1 and 2 are built; phase 3, interface design, is in progress.
 
 ## 1. Problem
 
@@ -79,12 +79,23 @@ Rules to keep:
 - Released as a notarized download on GitHub, then Homebrew.
 - Written independently: AntennaPod is GPL-3.0, so we copy no code or artwork, which lets this app use Apache 2.0.
 
-## 7. Milestones
+## 7. Phases
 
-1. **Listen:** add a feed, list episodes, stream, resume position, media keys.
-2. **Triage:** Inbox, Queue, played state, keyboard shortcuts, OPML, podcast search, show notes.
-3. **Automate:** downloads, auto-download, cleanup, scheduled refresh, per-podcast settings.
-4. **Polish and release:** mini player, chapters, sleep timer, accessibility, notarized beta.
+Each phase ends with a usable app and merges to `main` on its own. Phases with no dependency between them can run in parallel.
+
+1. **Listen (built):** add a feed, list episodes, stream, resume position, media keys.
+2. **Triage (built):** Inbox, Queue, played state, keyboard shortcuts, OPML, podcast search, show notes.
+3. **Interface design:** a UI kit (tokens, components and their states, patterns) and the screen designs, in `design/`. Review the built screens against it and Apple's guidelines, and hand-test what Milestone 2 left untested. Later phases build their screens from the kit.
+4. **Episode views:** All Episodes, Favorites and History.
+5. **Downloads:** download, pause, resume, retry and delete; a Downloads view; offline playback. Downloading also queues the episode.
+6. **Cleanup:** "Delete after playing" (off by default), the episode limit, and cleanup that never removes favorites or queued episodes. Needs 4 and 5.
+7. **Scheduled refresh:** a Settings window, refresh every 12 hours, and catching up on launch and wake.
+8. **Per-podcast settings:** new-episode action, speed, skip intro and outro, keep updated, and where new queue items go. Needs 7.
+9. **Auto-download:** new episodes pass through the Inbox, download, then join the Queue. A failed download stays in the Inbox with its error. Then the private-feed effort check. Needs 5, 6 and 8.
+10. **Listening tools:** chapters and a sleep timer.
+11. **Menu bar mini player.**
+12. **Accessibility pass:** VoiceOver and keyboard review of every screen.
+13. **Release:** GitHub repository with working CI, a notarized beta, then Homebrew. Adds the app icon.
 
 ## 8. Success measures
 
@@ -104,5 +115,5 @@ Rules to keep:
 
 1. **License (decided):** Apache 2.0, which is possible as long as we copy no AntennaPod code or artwork. If we ever reuse any, the app switches to GPL-3.0.
 2. **Name (decided):** MacAntPod.
-3. **Private feeds (decided):** deferred; v1 targets public feeds only. Feeds with a token in the URL should load like any other feed, but v1 won't test or promise them. Username and password support gets an effort check after milestone 3 and is added to v1 only if it is small.
+3. **Private feeds (decided):** deferred; v1 targets public feeds only. Feeds with a token in the URL should load like any other feed, but v1 won't test or promise them. Username and password support gets an effort check after phase 9 (auto-download) and is added to v1 only if it is small.
 4. **Existing Mac apps (decided):** no comparison. Apple Podcasts on the Mac is the design reference for layout and playback; AntennaPod is the reference for the episode workflow.
