@@ -28,6 +28,15 @@ struct AppCommands: Commands {
             Button("Favorites") { browser.filter = .favorites }.keyboardShortcut("4")
             Button("History") { browser.filter = .history }.keyboardShortcut("5")
             Divider()
+            PlayStatePicker(
+                selection: Binding {
+                    browser.playState
+                } set: {
+                    browser.playState = $0
+                }
+            )
+            .disabled(browser.filter != .all)
+            Divider()
         }
         InspectorCommands()
         CommandMenu("Episode") {

@@ -32,6 +32,9 @@ struct EpisodeList: View {
         } action: {
             density = $0
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if browser.filter == .all { FilterBar(browser: browser) }
+        }
         .overlay {
             if browser.episodes?.isEmpty == true, podcast?.lastError == nil { emptyMessage }
         }
@@ -71,6 +74,24 @@ struct EpisodeList: View {
     }
 
     @ViewBuilder private var emptyMessage: some View {
+        if !browser.search.isEmpty {
+            ContentUnavailableView(
+                "No Matches", systemImage: "magnifyingglass",
+                description: Text("No episode title in this list contains “\(browser.search)”."))
+        } else if browser.playState == .unplayed {
+            ContentUnavailableView(
+                "No Unplayed Episodes", systemImage: "waveform",
+                description: Text("You’ve heard every episode. Choose All to see them again."))
+        } else if browser.playState == .inProgress {
+            ContentUnavailableView(
+                "Nothing in Progress", systemImage: "waveform",
+                description: Text("Episodes you’ve started but not finished appear here."))
+        } else {
+            placeEmptyMessage
+        }
+    }
+
+    @ViewBuilder private var placeEmptyMessage: some View {
         switch browser.filter {
         case .inbox:
             ContentUnavailableView(
@@ -90,6 +111,34 @@ struct EpisodeList: View {
                 description: Text("Episodes you play appear here, newest first."))
         case .all, .podcast:
             ContentUnavailableView("No Episodes", systemImage: "waveform")
+        }
+    }
+}
+
+/// Narrows All Episodes to unplayed episodes or those in progress (screen 2.11).
+private struct FilterBar: View {
+    @Bindable var browser: EpisodeBrowser
+
+    var body: some View {
+        HStack {
+            PlayStatePicker(selection: $browser.playState).pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+/// The play-state choices, shared by the filter bar and the View menu.
+struct PlayStatePicker: View {
+    @Binding var selection: PlayStateFilter
+
+    var body: some View {
+        Picker("Show", selection: $selection) {
+            Text("All").tag(PlayStateFilter.all)
+            Text("Unplayed").tag(PlayStateFilter.unplayed)
+            Text("In Progress").tag(PlayStateFilter.inProgress)
         }
     }
 }

@@ -83,6 +83,12 @@ public final class Library: Sendable {
             try db.execute(
                 sql: "CREATE INDEX episode_history ON episode (lastPlayedAt) WHERE lastPlayedAt IS NOT NULL")
         }
+        migrator.registerMigration("v5 in progress") { db in
+            // Few episodes are in progress, so without this a filtered list reads the whole library.
+            try db.execute(
+                sql: "CREATE INDEX episode_in_progress ON episode (publishedAt) WHERE position > 0 AND playedAt IS NULL"
+            )
+        }
         return migrator
     }
 
@@ -100,30 +106,72 @@ public final class Library: Sendable {
         try Podcast.fetchAll(db, sql: "SELECT * FROM podcast ORDER BY title COLLATE NOCASE, id")
     }
 
-    private static func fetchEpisodes(_ db: Database, _ filter: EpisodeFilter, limit: Int) throws -> [EpisodeSummary] {
-        let newestFirst = "ORDER BY episode.publishedAt DESC, episode.id DESC"
-        let (clause, arguments): (String, StatementArguments) =
-            switch filter {
-            case .all: (newestFirst, [])
-            case .inbox: ("WHERE episode.isInInbox \(newestFirst)", [])
-            case .queue: ("WHERE episode.queuePosition IS NOT NULL ORDER BY episode.queuePosition", [])
-            case .favorites:
-                ("WHERE episode.favoritedAt IS NOT NULL ORDER BY episode.favoritedAt DESC, episode.id DESC", [])
-            // Everything listened to, even briefly. Marking an episode played by hand doesn't count.
-            case .history:
-                ("WHERE episode.lastPlayedAt IS NOT NULL ORDER BY episode.lastPlayedAt DESC, episode.id DESC", [])
-            case .podcast(let id): ("WHERE episode.podcastId = ? \(newestFirst)", [id])
-            }
-        return try EpisodeSummary.fetchAll(
-            db, sql: "\(episodeQuery) \(clause) LIMIT ?", arguments: arguments + [limit])
+    /// The SQL behind every episode list, kept apart from running it so tests can check its plan.
+    static func episodesQuery(_ filter: EpisodeFilter, playState: PlayStateFilter, search: String, limit: Int)
+        -> (sql: String, arguments: StatementArguments)
+    {
+        let newestFirst = "episode.publishedAt DESC, episode.id DESC"
+        var conditions: [String] = []
+        var arguments: StatementArguments = []
+        let order: String
+        switch filter {
+        case .all:
+            order = newestFirst
+        case .inbox:
+            conditions.append("episode.isInInbox")
+            order = newestFirst
+        case .queue:
+            conditions.append("episode.queuePosition IS NOT NULL")
+            order = "episode.queuePosition"
+        case .favorites:
+            conditions.append("episode.favoritedAt IS NOT NULL")
+            order = "episode.favoritedAt DESC, episode.id DESC"
+        // Everything listened to, even briefly. Marking an episode played by hand doesn't count.
+        case .history:
+            conditions.append("episode.lastPlayedAt IS NOT NULL")
+            order = "episode.lastPlayedAt DESC, episode.id DESC"
+        case .podcast(let id):
+            conditions.append("episode.podcastId = ?")
+            arguments += [id]
+            order = newestFirst
+        }
+        switch playState {
+        case .all: break
+        case .unplayed: conditions.append("episode.playedAt IS NULL")
+        // Written as the episode_in_progress index states it, so SQLite can use the index.
+        case .inProgress: conditions.append("episode.position > 0 AND episode.playedAt IS NULL")
+        }
+        let words = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !words.isEmpty {
+            // LIKE ignores case for ASCII letters. Escaping keeps % and _ from acting as wildcards.
+            conditions.append(#"episode.title LIKE ? ESCAPE '\'"#)
+            let escaped = words.replacing(#"\"#, with: #"\\"#).replacing("%", with: #"\%"#)
+                .replacing("_", with: #"\_"#)
+            arguments += ["%\(escaped)%"]
+        }
+        let whereClause = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
+        return ("\(episodeQuery) \(whereClause) ORDER BY \(order) LIMIT ?", arguments + [limit])
+    }
+
+    private static func fetchEpisodes(
+        _ db: Database, _ filter: EpisodeFilter, playState: PlayStateFilter, search: String, limit: Int
+    ) throws -> [EpisodeSummary] {
+        let (sql, arguments) = episodesQuery(filter, playState: playState, search: search, limit: limit)
+        return try EpisodeSummary.fetchAll(db, sql: sql, arguments: arguments)
     }
 
     public func podcasts() async throws -> [Podcast] {
         try await database.read { try Self.fetchPodcasts($0) }
     }
 
-    public func episodes(_ filter: EpisodeFilter = .all, limit: Int = .max) async throws -> [EpisodeSummary] {
-        try await database.read { try Self.fetchEpisodes($0, filter, limit: limit) }
+    /// Episodes in `filter`, narrowed to `playState` and to titles that contain `search`.
+    public func episodes(
+        _ filter: EpisodeFilter = .all, playState: PlayStateFilter = .all, titleContaining search: String = "",
+        limit: Int = .max
+    ) async throws -> [EpisodeSummary] {
+        try await database.read {
+            try Self.fetchEpisodes($0, filter, playState: playState, search: search, limit: limit)
+        }
     }
 
     public func episode(id: Int64) throws -> EpisodeSummary? {
@@ -162,9 +210,13 @@ public final class Library: Sendable {
     }
 
     /// Emits the first episodes that match, then again after every change to them.
-    public func observeEpisodes(_ filter: EpisodeFilter, limit: Int) -> AsyncValueObservation<[EpisodeSummary]> {
-        ValueObservation.tracking { try Self.fetchEpisodes($0, filter, limit: limit) }
-            .removeDuplicates().values(in: database)
+    public func observeEpisodes(
+        _ filter: EpisodeFilter, playState: PlayStateFilter = .all, titleContaining search: String = "", limit: Int
+    ) -> AsyncValueObservation<[EpisodeSummary]> {
+        ValueObservation.tracking {
+            try Self.fetchEpisodes($0, filter, playState: playState, search: search, limit: limit)
+        }
+        .removeDuplicates().values(in: database)
     }
 
     // MARK: Subscriptions

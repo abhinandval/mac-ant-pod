@@ -49,6 +49,14 @@ public enum EpisodeFilter: Hashable, Sendable {
     case podcast(Int64)
 }
 
+/// Narrows a list by how far the listener got.
+public enum PlayStateFilter: Hashable, Sendable, CaseIterable {
+    case all
+    /// Not heard to the end, including episodes in progress.
+    case unplayed
+    case inProgress
+}
+
 public struct TriageCounts: Codable, Equatable, Sendable, FetchableRecord {
     public var inbox = 0
     public var queue = 0

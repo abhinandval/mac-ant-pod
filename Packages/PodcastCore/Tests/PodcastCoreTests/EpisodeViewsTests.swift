@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import PodcastCore
@@ -121,5 +122,50 @@ import Testing
                 .today, .yesterday, .weekday(day(hoursAgo: 3 * 24)), .weekday(day(hoursAgo: 6 * 24 + 9)),
                 .date(day(hoursAgo: 7 * 24 + 9)),
             ])
+    }
+
+    // MARK: Filters and search
+
+    @Test func listsNarrowToUnplayedOrInProgress() async throws {
+        let ids = try await subscribe(["A", "B", "C", "D"])
+        try library.savePosition(episodeID: ids["B", default: 0], position: 30, duration: 600, isStopping: true)
+        try library.setPlayed(true, [ids["C", default: 0]])
+
+        func titles(_ playState: PlayStateFilter) async throws -> [String] {
+            try await library.episodes(.all, playState: playState).map(\.title)
+        }
+        #expect(try await titles(.all) == ["A", "B", "C", "D"])
+        #expect(try await titles(.unplayed) == ["A", "B", "D"])
+        #expect(try await titles(.inProgress) == ["B"])
+    }
+
+    @Test func searchMatchesTitlesWithoutRegardToCase() async throws {
+        let ids = try await subscribe(["Ocean Sounds", "Deep ocean", "100% Pure", "100 Pure", "a_b", "axb"])
+        func titles(_ search: String, in filter: EpisodeFilter = .all) async throws -> [String] {
+            try await library.episodes(filter, titleContaining: search).map(\.title)
+        }
+        #expect(try await titles("OCEAN") == ["Ocean Sounds", "Deep ocean"])
+        #expect(try await titles("  ocean ") == ["Ocean Sounds", "Deep ocean"])
+        // Wildcard characters match only themselves.
+        #expect(try await titles("100%") == ["100% Pure"])
+        #expect(try await titles("a_b") == ["a_b"])
+        #expect(try await titles("").count == 6)
+
+        try library.setFavorite(true, [ids["Deep ocean", default: 0], ids["axb", default: 0]])
+        #expect(try await titles("ocean", in: .favorites) == ["Deep ocean"])
+    }
+
+    /// The PRD asks for 50,000 episodes to stay responsive, so lists must not read or sort every episode.
+    @Test(arguments: [
+        (EpisodeFilter.all, PlayStateFilter.all), (.all, .inProgress), (.inbox, .all), (.queue, .all),
+        (.favorites, .all), (.history, .all), (.podcast(1), .all),
+    ])
+    func listsUseAnIndex(_ filter: EpisodeFilter, _ playState: PlayStateFilter) throws {
+        let (sql, arguments) = Library.episodesQuery(filter, playState: playState, search: "", limit: 200)
+        let plan = try library.database.read { db in
+            try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN \(sql)", arguments: arguments).map { $0["detail"] as String }
+        }
+        // Walking an index in order is fine: it stops at the limit. Reading the table, or sorting it, is not.
+        #expect(!plan.contains { $0 == "SCAN episode" || $0.contains("TEMP B-TREE") }, "\(plan)")
     }
 }

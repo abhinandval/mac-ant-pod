@@ -10,6 +10,8 @@ final class EpisodeBrowser {
     /// Identifies what the list loads. A new value means it must load again.
     struct Query: Hashable {
         var filter: EpisodeFilter = .inbox
+        var playState = PlayStateFilter.all
+        var search = ""
         var limit = pageSize
     }
 
@@ -41,6 +43,27 @@ final class EpisodeBrowser {
         }
     }
 
+    /// Narrows the list; the filter bar offers it in All Episodes.
+    var playState: PlayStateFilter {
+        get { query.playState }
+        set {
+            guard newValue != playState else { return }
+            // The old rows stay until the new ones arrive, so the list doesn't flash empty.
+            query.playState = newValue
+            query.limit = Self.pageSize
+        }
+    }
+
+    /// Text that episode titles must contain. Every list can be searched.
+    var search: String {
+        get { query.search }
+        set {
+            guard newValue != search else { return }
+            query.search = newValue
+            query.limit = Self.pageSize
+        }
+    }
+
     /// Selected episodes, in list order.
     var selected: [EpisodeSummary] { episodes(selection) }
 
@@ -50,7 +73,9 @@ final class EpisodeBrowser {
 
     func observeEpisodes() async {
         await reportingErrors {
-            for try await episodes in library.observeEpisodes(query.filter, limit: query.limit) {
+            let observation = library.observeEpisodes(
+                query.filter, playState: query.playState, titleContaining: query.search, limit: query.limit)
+            for try await episodes in observation {
                 self.episodes = episodes
             }
         }

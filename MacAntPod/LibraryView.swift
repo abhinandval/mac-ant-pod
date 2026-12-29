@@ -56,6 +56,7 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle(title)
+            .searchable(text: $browser.search, placement: .toolbar, prompt: "Search Titles")
             .inspector(isPresented: $showsNotes) {
                 ShowNotesView(browser: browser).inspectorColumnWidth(min: 220, ideal: 300, max: 500)
             }
