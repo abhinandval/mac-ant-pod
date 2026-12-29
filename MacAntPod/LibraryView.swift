@@ -8,13 +8,19 @@ struct LibraryView: View {
     @AppStorage("showsNotes") private var showsNotes = false
     @State private var podcastToRemove: Podcast?
     @FocusState private var isSearchFocused: Bool
+    /// Follows the sidebar button, so the minimum width knows whether the sidebar is open.
+    @State private var columns = NavigationSplitViewVisibility.all
+    /// Measured, because these columns keep their width as the window narrows, and the listener can
+    /// drag them wider.
+    @State private var sidebarWidth: CGFloat = 220
+    @State private var notesWidth: CGFloat = 300
 
     var body: some View {
         @Bindable var model = model
         @Bindable var player = player
         @Bindable var browser = model.browser
 
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(
                 selection: Binding<EpisodeFilter?> {
                     browser.filter
@@ -40,6 +46,11 @@ struct LibraryView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                if $0 > 0 { sidebarWidth = $0 }
+            }
         } detail: {
             Group {
                 if model.podcasts.isEmpty {
@@ -56,11 +67,19 @@ struct LibraryView: View {
                     EpisodeList(podcast: model.selectedPodcast, browser: browser).id(browser.filter)
                 }
             }
+            // Below this, titles have no room; opening notes widens the window instead (screen 5.9).
+            .frame(minWidth: 320)
             .navigationTitle(title)
             .searchable(text: $browser.search, placement: .toolbar, prompt: "Search Titles")
             .searchFocused($isSearchFocused)
             .inspector(isPresented: $showsNotes) {
-                ShowNotesView(browser: browser).inspectorColumnWidth(min: 220, ideal: 300, max: 500)
+                ShowNotesView(browser: browser)
+                    .inspectorColumnWidth(min: 220, ideal: 300, max: 500)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        if $0 > 0 { notesWidth = $0 }
+                    }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if player.episode != nil { PlayerBar() }
@@ -80,6 +99,7 @@ struct LibraryView: View {
                 }
             }
         }
+        .frame(minWidth: minimumWidth)
         // A menu shortcut on a bare Space never fires on macOS, so the window handles it. A focused
         // text field gets the key first, so typing a space still works.
         .onKeyPress(.space) {
@@ -119,6 +139,15 @@ struct LibraryView: View {
         .alert("Something Went Wrong", message: $model.errorMessage)
         .alert("Something Went Wrong", message: $browser.errorMessage)
         .alert("Can’t Play Episode", message: $player.errorMessage)
+    }
+
+    /// The window stops shrinking where the open columns would no longer fit: the list keeps 320
+    /// points, and the player bar under the list and notes needs 420. Hiding the sidebar or notes lets
+    /// the window go narrower (screens 5.8 and 5.9).
+    private var minimumWidth: CGFloat {
+        let sidebar = columns == .detailOnly ? 0 : sidebarWidth
+        let notes = showsNotes ? notesWidth : 0
+        return max(500, sidebar + max(320 + notes, 420))
     }
 
     private var title: String {

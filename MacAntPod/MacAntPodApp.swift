@@ -13,10 +13,13 @@ struct MacAntPodApp: App {
                 } else {
                     ContentUnavailableView(
                         "Your Library Couldn’t Be Opened", systemImage: "exclamationmark.triangle",
-                        description: Text(delegate.launchError ?? ""))
+                        description: Text(delegate.launchError ?? "")
+                    )
+                    .frame(minWidth: 500)
                 }
             }
-            .frame(minWidth: 640, minHeight: 400)
+            // LibraryView sets its own minimum width, which grows with the columns it shows.
+            .frame(minHeight: 400)
         }
         .defaultSize(width: 960, height: 640)
         .commands {
