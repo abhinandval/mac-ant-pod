@@ -3,12 +3,14 @@ const INBOX_ROWS = [[0, 'Unplayed', 'Selected'], [1, 'Unplayed', 'Default', true
 const inboxContent = (rows = INBOX_ROWS) => (w) => [dateHeader(w, 'Today'), ...episodes(w, rows.slice(0, 4)), dateHeader(w, 'Yesterday'), ...episodes(w, rows.slice(4))];
 const QUEUE_ROWS = [[0, 'In progress', 'Now playing'], [1, 'Downloaded'], [2, 'Unplayed'], [3, 'Downloaded'], [4, 'Unplayed'], [5, 'Downloading'], [6, 'Unplayed'], [7, 'Unplayed']];
 const queueContent = (rows = QUEUE_ROWS) => (w) => episodes(w, rows);
+// Keeps the Add Podcast sheet inside the 500 × 400 window minimum.
+const SHEET_LIST_H = 236;
 const resultRow = (title, author, state, seed, label) => searchRow({ state, title, author, seed, label, width: 438 });
 
 function addPodcastSheet(state) {
   const fieldState = { Empty: 'Focused', Searching: 'Searching', Results: 'Filled', 'No results': 'Filled', Unreachable: 'Filled' }[state];
   const value = { Empty: null, Searching: 'brain', Results: 'brain', 'No results': 'plnet mony', Unreachable: 'brain' }[state];
-  const listH = 268;
+  const listH = SHEET_LIST_H;
   let body;
   if (state === 'Empty') body = centered(438, listH, vbox({ gap: 8, align: 'center' }, [icon('magnifyingglass', 28, 'Label/Tertiary', 40), text('Search Apple Podcasts by name,', 'Body', 'Label/Secondary'), text('or paste a feed address.', 'Body', 'Label/Secondary')]));
   if (state === 'Searching') body = centered(438, listH, inst(COMPONENT_SETS.loading, { Type: 'Inline' }));
@@ -26,9 +28,9 @@ function feedAddressSheet(state) {
   };
   return sheet('Add Podcast', [
     searchFieldNode('Filled', state === 'Invalid' ? 'https://example.com/blog' : 'https://feeds.example.com/syntax.xml'),
-    listBox(440, [centered(438, 268, state === 'Checking'
+    listBox(440, [centered(438, SHEET_LIST_H, state === 'Checking'
       ? vbox({ gap: 10, align: 'center' }, [spinner(24), text('Checking the feed…', 'Body', 'Label/Secondary'), text('feeds.example.com', 'Subheadline', 'Label/Secondary')])
-      : vbox({ gap: 10, align: 'center' }, [icon('exclamationmark.circle', 28, 'Status/Error', 40), text('That address isn’t a podcast feed', 'Headline'), text('It’s a web page. Look for an RSS or “Subscribe” link on it.', 'Body', 'Label/Secondary', { w: 320, align: 'CENTER' })]))], 268),
+      : vbox({ gap: 10, align: 'center' }, [icon('exclamationmark.circle', 28, 'Status/Error', 40), text('That address isn’t a podcast feed', 'Headline'), text('It’s a web page. Look for an RSS or “Subscribe” link on it.', 'Body', 'Label/Secondary', { w: 320, align: 'CENTER' })]))], SHEET_LIST_H),
   ], [spacer(), pill('Cancel'), pill('Subscribe', 'prominent', { disabled: true })]);
 }
 function importSheet() {
