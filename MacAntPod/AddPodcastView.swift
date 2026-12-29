@@ -18,7 +18,14 @@ struct AddPodcastView: View {
                 .onSubmit(submitText)
                 // Old results no longer match what is typed.
                 .onChange(of: text) { selection = nil }
-            if let error { Text(error).foregroundStyle(.red) }
+            if let error {
+                // Status color goes on the symbol; the words keep the label color (kit: Readable color).
+                Label {
+                    Text(error)
+                } icon: {
+                    Image(systemName: "exclamationmark.circle").foregroundStyle(.red)
+                }
+            }
             resultList
         }
         .padding()
