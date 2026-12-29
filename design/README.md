@@ -1,0 +1,39 @@
+# MacAntPod UI kit
+
+`MacAntPod.fig` holds every screen design and the UI kit they are built from. Open it in [OpenPencil](https://openpencil.dev), which also reads and writes Figma's format.
+
+## Pages
+
+Every page has two columns: **Light on the left, Dark on the right**. Each frame on the left has a twin in the same row on the right, named `… · Light` and `… · Dark`.
+
+| Page | What it holds |
+| --- | --- |
+| Cover | How to use the kit, and its references |
+| Foundations | Color, typography, spacing and radius, materials, icons, layout and accessibility |
+| Components | 45 component sets with every size and state, including loaders and skeletons, toolbars, menus, popovers, alerts, empty views, banners, the mini player, notifications, drop targets and the storage meter |
+| Patterns | Loading, selection and keyboard triage, queue reordering, errors, menus and shortcuts |
+| Screens · Start and add | 1.1–1.12: first launch, OPML drag and import, every Add Podcast state, a new podcast loading |
+| Screens · Library | 2.1–2.23: Inbox, Queue, All Episodes, search, Favorites, History, Subscriptions, a podcast and its settings, offline, and their empty, refreshing, error and menu states |
+| Screens · Playback | 3.1–3.12: every player state, speed and sleep timer menus, queue finished, the menu bar mini player, Now Playing |
+| Screens · Downloads and system | 4.1–4.12: downloads and their failures, low disk and cleanup, the Settings tabs, a notification, About, the narrow window |
+| Screens · Adaptive | 5.0–5.15: the size rules, display density and tiling, the window at Wide, Regular, Compact and minimum sizes, and how rows, the player bar, the toolbar, the grid and long titles adapt |
+
+Screens are numbered so issues and pull requests can point to one, for example "screen 2.6".
+
+## Rules
+
+- **Tokens, not values.** Colors are variables with Light and Dark modes, named after the AppKit color they stand for (`Label/Secondary` is `secondaryLabelColor`). Spacing, radius and fixed sizes are variables too. Text uses the macOS text styles only.
+- **Components, not copies.** Each set is named after the thing it is, with variant properties such as `Style`, `Size` and `State`. To change how something looks, change the component and every screen follows.
+- **Every state.** Interactive components show Default, Hover, Pressed, Disabled and Focused where macOS has them. List rows also show Selected, Selected unfocused and their content states.
+- **System first.** The kit draws Apple's controls so screens can be designed. The app uses the real SwiftUI or AppKit control, never a copy of the drawing.
+- **One symbol per meaning.** The Iconography table maps each meaning to one SF Symbol. Add a symbol there before using it in a screen.
+- **Readable color.** Status color goes on the symbol or the fill, never on the words: error, warning and accent-tinted text stays `Label/Primary`. Readable text uses `Label/Primary` or `Label/Secondary`. `Label/Tertiary` is for symbols, placeholders and shortcuts. Never lower the opacity of text the listener can still act on; 40% opacity means Disabled.
+- **Decoration has a job.** Gradients only stand in for podcast artwork and the desktop. Shadows and blur belong to system surfaces: windows, menus, popovers, sheets and glass.
+- **New things start here.** Add a new component, with its states, before using it in a screen.
+
+## Known limits
+
+- The kit renders SF Pro through OpenPencil's "System Font". It shows SF Symbols as vector outlines exported from macOS. A few layered symbols can't be drawn as a single outline, so the kit uses clean alternatives such as `arrow.down.doc` for import and `square.grid.2x2` for Subscriptions.
+- OpenPencil's contrast lint still flags some text. Most of it uses macOS's own colors, which the app keeps: `Label/Secondary` (3.9:1 in light mode), placeholder text, accent links and destructive menu items. The rest are false alarms, such as a white count drawn for a selected row but checked against a plain background. The Accessibility section in Foundations lists them.
+- Liquid Glass is approximated with translucent fills and a background blur.
+- SF Symbols and the system font are Apple's. They are licensed for mockups of apps on Apple platforms, so don't reuse them outside this project's designs.
