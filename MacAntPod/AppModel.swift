@@ -45,11 +45,13 @@ final class AppModel {
         await perform { for try await counts in library.observeTriageCounts() { self.counts = counts } }
     }
 
-    func addPodcast(_ address: String) async throws {
+    /// Subscribes, or finds the existing subscription. Returns the podcast's id.
+    @discardableResult
+    func addPodcast(_ address: String) async throws -> Int64 {
         do {
-            browser.filter = .podcast(try await feeds.subscribe(to: address))
+            return try await feeds.subscribe(to: address)
         } catch FeedError.alreadySubscribed(let id) {
-            browser.filter = .podcast(id)
+            return id
         }
     }
 
