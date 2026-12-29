@@ -24,7 +24,7 @@ struct LibraryView: View {
                 Label("Inbox", systemImage: "tray").badge(model.counts.inbox).tag(EpisodeFilter.inbox)
                 Label("Queue", systemImage: "list.number").badge(model.counts.queue).tag(EpisodeFilter.queue)
                 Label("All Episodes", systemImage: "waveform").tag(EpisodeFilter.all)
-                Section("Subscriptions") {
+                Section("Podcasts") {
                     ForEach(model.podcasts) { podcast in
                         PodcastRow(podcast: podcast)
                             .tag(EpisodeFilter.podcast(podcast.id))
@@ -167,7 +167,7 @@ private struct PodcastRow: View {
 
     var body: some View {
         HStack {
-            ArtworkView(url: podcast.artworkURL, size: 28)
+            ArtworkView(url: podcast.artworkURL, size: 20)
             Text(podcast.title).lineLimit(1)
             Spacer(minLength: 0)
             if let error = podcast.lastError {
