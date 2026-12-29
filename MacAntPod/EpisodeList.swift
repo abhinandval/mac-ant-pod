@@ -13,19 +13,13 @@ struct EpisodeList: View {
             if let error = podcast?.lastError {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
             }
-            ForEach(browser.episodes ?? []) { episode in
-                let isCurrent = player.episode?.id == episode.id
-                EpisodeRow(
-                    episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
-                    density: density, isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying
-                ) {
-                    browser.play(episode)
-                } unfavorite: {
-                    browser.setFavorite(false, [episode])
+            if browser.filter == .history {
+                ForEach(HistoryRules.days(browser.episodes ?? [])) { day in
+                    Section(title(of: day.heading)) { ForEach(day.episodes, content: row) }
                 }
-                .onAppear { browser.loadMoreIfNeeded(after: episode) }
+            } else {
+                ForEach(browser.episodes ?? [], content: row).onMove(perform: moveAction)
             }
-            .onMove(perform: moveAction)
         }
         .contextMenu(forSelectionType: Int64.self) { ids in
             if !ids.isEmpty { EpisodeActions(browser: browser, episodes: browser.episodes(ids)) }
@@ -42,6 +36,28 @@ struct EpisodeList: View {
             if browser.episodes?.isEmpty == true, podcast?.lastError == nil { emptyMessage }
         }
         .task(id: browser.query) { await browser.observeEpisodes() }
+    }
+
+    private func row(_ episode: EpisodeSummary) -> some View {
+        let isCurrent = player.episode?.id == episode.id
+        return EpisodeRow(
+            episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
+            density: density, isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying
+        ) {
+            browser.play(episode)
+        } unfavorite: {
+            browser.setFavorite(false, [episode])
+        }
+        .onAppear { browser.loadMoreIfNeeded(after: episode) }
+    }
+
+    private func title(of heading: DayHeading) -> String {
+        switch heading {
+        case .today: String(localized: "Today")
+        case .yesterday: String(localized: "Yesterday")
+        case .weekday(let day): day.formatted(.dateTime.weekday(.wide))
+        case .date(let day): day.formatted(date: .complete, time: .omitted)
+        }
     }
 
     private var moveAction: ((IndexSet, Int) -> Void)? {
@@ -68,6 +84,10 @@ struct EpisodeList: View {
             ContentUnavailableView(
                 "No Favorites", systemImage: "star",
                 description: Text("Star episodes you want to keep. Favorites are never cleaned up."))
+        case .history:
+            ContentUnavailableView(
+                "No History", systemImage: "clock.arrow.circlepath",
+                description: Text("Episodes you play appear here, newest first."))
         case .all, .podcast:
             ContentUnavailableView("No Episodes", systemImage: "waveform")
         }

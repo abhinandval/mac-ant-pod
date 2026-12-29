@@ -102,7 +102,7 @@ final class EpisodeBrowser {
         case .inbox: "Remove from Inbox"
         case .queue: "Remove from Queue"
         case .favorites: "Remove from Favorites"
-        case .all, .podcast: nil
+        case .all, .history, .podcast: nil
         }
     }
 
@@ -119,7 +119,7 @@ final class EpisodeBrowser {
             dequeue(ids, order: order)
         case .favorites:
             setFavorite(false, episodes)
-        case .all, .podcast:
+        case .all, .history, .podcast:
             break
         }
     }

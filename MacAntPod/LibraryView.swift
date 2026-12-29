@@ -25,6 +25,7 @@ struct LibraryView: View {
                 Label("Queue", systemImage: "list.number").badge(model.counts.queue).tag(EpisodeFilter.queue)
                 Label("All Episodes", systemImage: "waveform").tag(EpisodeFilter.all)
                 Label("Favorites", systemImage: "star").tag(EpisodeFilter.favorites)
+                Label("History", systemImage: "clock.arrow.circlepath").tag(EpisodeFilter.history)
                 Section("Podcasts") {
                     ForEach(model.podcasts) { podcast in
                         PodcastRow(podcast: podcast)
@@ -114,6 +115,7 @@ struct LibraryView: View {
         case .queue: "Queue"
         case .all: "All Episodes"
         case .favorites: "Favorites"
+        case .history: "History"
         case .podcast: model.selectedPodcast?.title ?? ""
         }
     }

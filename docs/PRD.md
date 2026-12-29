@@ -30,6 +30,7 @@ Rules to keep:
 - Marking an episode played by hand does not delete its file.
 - Subscribing to a show does not put its back catalogue in the Inbox, nor do old episodes that a feed adds later.
 - Marking an episode played by hand also takes it out of the Inbox and the Queue.
+- History holds every episode the listener has heard, even partly, most recent first. Marking an episode played by hand doesn't add it.
 - Playing an episode that isn't queued puts it at the front of the Queue.
 - After the last episode in the Queue, playback stops, even if earlier ones remain.
 - "Delete after playing" is off until the user turns it on.

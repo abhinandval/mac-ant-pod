@@ -45,7 +45,7 @@ public struct EpisodeSummary: Codable, Identifiable, Hashable, Sendable, Fetchab
 
 /// Which episodes a list shows.
 public enum EpisodeFilter: Hashable, Sendable {
-    case all, inbox, queue, favorites
+    case all, inbox, queue, favorites, history
     case podcast(Int64)
 }
 

@@ -26,6 +26,7 @@ struct AppCommands: Commands {
             Button("Queue") { browser.filter = .queue }.keyboardShortcut("2")
             Button("All Episodes") { browser.filter = .all }.keyboardShortcut("3")
             Button("Favorites") { browser.filter = .favorites }.keyboardShortcut("4")
+            Button("History") { browser.filter = .history }.keyboardShortcut("5")
             Divider()
         }
         InspectorCommands()

@@ -79,6 +79,10 @@ public final class Library: Sendable {
             try db.execute(
                 sql: "CREATE INDEX episode_favorites ON episode (favoritedAt) WHERE favoritedAt IS NOT NULL")
         }
+        migrator.registerMigration("v4 history") { db in
+            try db.execute(
+                sql: "CREATE INDEX episode_history ON episode (lastPlayedAt) WHERE lastPlayedAt IS NOT NULL")
+        }
         return migrator
     }
 
@@ -105,6 +109,9 @@ public final class Library: Sendable {
             case .queue: ("WHERE episode.queuePosition IS NOT NULL ORDER BY episode.queuePosition", [])
             case .favorites:
                 ("WHERE episode.favoritedAt IS NOT NULL ORDER BY episode.favoritedAt DESC, episode.id DESC", [])
+            // Everything listened to, even briefly. Marking an episode played by hand doesn't count.
+            case .history:
+                ("WHERE episode.lastPlayedAt IS NOT NULL ORDER BY episode.lastPlayedAt DESC, episode.id DESC", [])
             case .podcast(let id): ("WHERE episode.podcastId = ? \(newestFirst)", [id])
             }
         return try EpisodeSummary.fetchAll(
