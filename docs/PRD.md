@@ -64,6 +64,7 @@ Rules to keep:
 - A crash or force quit loses at most 10 seconds of playback position.
 - Stays responsive with 200 podcasts and 50,000 episodes.
 - Opens to a usable Inbox within 2 seconds at that size.
+- Works in a window as small as 500 × 400 points and at every display density, so it can take half of a 13-inch screen set to Larger Text.
 - One broken feed never blocks the others; its error is visible on that podcast.
 - No analytics. Network traffic goes only to feeds, media hosts, and the search directory.
 
