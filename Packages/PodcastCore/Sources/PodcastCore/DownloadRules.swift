@@ -27,6 +27,26 @@ public enum DownloadError: LocalizedError, Equatable {
     }
 }
 
+/// The one thing that moves a selection's downloads forward, or holds them.
+public enum DownloadCommand: Equatable, Sendable {
+    case download, retry, resume, pause
+
+    /// What needs the listener most comes first. Nil when everything is waiting or finished.
+    public init?(for states: [DownloadState?]) {
+        if states.contains(nil) {
+            self = .download
+        } else if states.contains(.failed) {
+            self = .retry
+        } else if states.contains(.paused) {
+            self = .resume
+        } else if states.contains(.downloading) {
+            self = .pause
+        } else {
+            return nil
+        }
+    }
+}
+
 enum DownloadRules {
     /// Whether the connection failed, and not the server or the file.
     static func isConnectionLoss(_ error: any Error) -> Bool {

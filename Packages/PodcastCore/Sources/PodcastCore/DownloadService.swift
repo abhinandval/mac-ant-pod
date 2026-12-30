@@ -70,6 +70,13 @@ public final class DownloadService {
         try folder.setResourceValues(values)
     }
 
+    /// How far the episode's download is: live while it runs, or where it stopped.
+    public func progress(of episode: EpisodeSummary) -> DownloadProgress {
+        // Only running downloads look at `progress`, so its many changes redraw no other rows.
+        if episode.downloadState == .downloading, let running = progress[episode.id] { return running }
+        return DownloadProgress(received: episode.downloadReceivedBytes ?? 0, total: episode.downloadTotalBytes)
+    }
+
     /// The episode's file, or nil when it has to be streamed.
     public func file(of episode: EpisodeSummary) -> URL? {
         guard episode.isDownloaded, let name = episode.downloadFileName else { return nil }

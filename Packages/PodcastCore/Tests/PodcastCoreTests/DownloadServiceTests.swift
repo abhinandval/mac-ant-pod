@@ -77,6 +77,7 @@ actor FakeTransfers {
     }
 
     func state(_ id: Int64) throws -> DownloadState? { try library.episode(id: id)?.downloadState }
+    func episode(_ id: Int64) throws -> EpisodeSummary { try #require(try library.episode(id: id)) }
     func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
 
     /// Waits for work that goes on in other tasks.
@@ -271,5 +272,24 @@ actor FakeTransfers {
         #expect(DownloadRules.secondsLeft(received: 30, total: 100, since: 10, elapsed: 1) == nil)
         #expect(DownloadRules.secondsLeft(received: 30, total: nil, since: 10, elapsed: 4) == nil)
         #expect(DownloadRules.secondsLeft(received: 10, total: 100, since: 10, elapsed: 4) == nil)
+    }
+
+    @Test func offersTheCommandThatFitsTheSelection() {
+        #expect(DownloadCommand(for: [nil, .failed, .paused, .downloading]) == .download)
+        #expect(DownloadCommand(for: [.downloading, .paused, .failed]) == .retry)
+        #expect(DownloadCommand(for: [.downloading, .paused, .waiting]) == .resume)
+        #expect(DownloadCommand(for: [.downloaded, .downloading]) == .pause)
+        #expect(DownloadCommand(for: [.waiting, .downloaded]) == nil)
+        #expect(DownloadCommand(for: []) == nil)
+    }
+
+    @Test func progressIsLiveWhileRunningAndRememberedAfter() async throws {
+        try service.download([a])
+        try await eventually { await transfers.running["A"] != nil }
+        await transfers.report("A", received: 40, total: 100)
+        try await eventually { service.progress(of: try episode(a)).fraction == 0.4 }
+        try service.pause([a])
+        try await eventually { try state(a) == .paused && service.progress.isEmpty }
+        #expect(service.progress(of: try episode(a)) == DownloadProgress(received: 40, total: 100))
     }
 }
