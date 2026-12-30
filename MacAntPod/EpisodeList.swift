@@ -45,8 +45,10 @@ struct EpisodeList: View {
         let isCurrent = player.episode?.id == episode.id
         return EpisodeRow(
             episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
-            density: density, isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying,
-            isSelected: browser.selection.contains(episode.id)
+            density: density,
+            state: RowState(
+                isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying,
+                isSelected: browser.selection.contains(episode.id))
         ) {
             browser.play(episode)
         } unfavorite: {
