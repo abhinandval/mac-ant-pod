@@ -99,12 +99,12 @@ extension Library {
         try logPlay(episodeID: id, position: isPlayed ? nil : 0, now: now, in: db)
     }
 
-    private static func queuedIDs(_ db: Database) throws -> [Int64] {
+    static func queuedIDs(_ db: Database) throws -> [Int64] {
         try Int64.fetchAll(
             db, sql: "SELECT id FROM episode WHERE queuePosition IS NOT NULL ORDER BY queuePosition")
     }
 
-    private static func writeQueue(_ ids: [Int64], _ db: Database) throws {
+    static func writeQueue(_ ids: [Int64], _ db: Database) throws {
         for (position, id) in ids.enumerated() {
             try db.execute(
                 sql: "UPDATE episode SET queuePosition = ?, isInInbox = FALSE WHERE id = ?", arguments: [position, id])

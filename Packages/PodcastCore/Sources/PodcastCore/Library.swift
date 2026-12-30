@@ -95,6 +95,22 @@ public final class Library: Sendable {
             // get their links.
             try db.execute(sql: "UPDATE podcast SET etag = NULL, lastModified = NULL")
         }
+        migrator.registerMigration("v7 downloads") { db in
+            // Apart from the episode, because few episodes have one and it changes far more often.
+            try db.create(table: "download") { t in
+                // Also the order in which downloads were asked for.
+                t.autoIncrementedPrimaryKey("id")
+                t.column("episodeId", .integer).notNull().unique().references("episode", onDelete: .cascade)
+                t.column("state", .text).notNull()
+                t.column("fileName", .text)
+                t.column("receivedBytes", .integer)
+                t.column("totalBytes", .integer)
+                t.column("resumeData", .blob)
+                t.column("error", .text)
+                t.column("errorDetail", .text)
+                t.column("finishedAt", .datetime)
+            }
+        }
         return migrator
     }
 
@@ -104,8 +120,13 @@ public final class Library: Sendable {
         SELECT episode.id, episode.podcastId, podcast.title AS podcastTitle, podcast.artworkURL,
                episode.title, episode.audioURL, episode.webURL, episode.publishedAt,
                episode.duration, episode.position, episode.lastPlayedAt, episode.playedAt,
-               episode.isInInbox, episode.queuePosition, episode.favoritedAt
+               episode.isInInbox, episode.queuePosition, episode.favoritedAt,
+               download.state AS downloadState, download.fileName AS downloadFileName,
+               download.receivedBytes AS downloadReceivedBytes, download.totalBytes AS downloadTotalBytes,
+               download.error AS downloadError, download.errorDetail AS downloadErrorDetail,
+               download.finishedAt AS downloadedAt
         FROM episode JOIN podcast ON podcast.id = episode.podcastId
+                     LEFT JOIN download ON download.episodeId = episode.id
         """
 
     private static func fetchPodcasts(_ db: Database) throws -> [Podcast] {
@@ -136,6 +157,10 @@ public final class Library: Sendable {
         case .history:
             conditions.append("episode.lastPlayedAt IS NOT NULL")
             order = "episode.lastPlayedAt DESC, episode.id DESC"
+        // Unfinished ones in the order they were asked for, then finished ones, newest first.
+        case .downloads:
+            conditions.append("download.id IS NOT NULL")
+            order = "download.finishedAt IS NOT NULL, download.finishedAt DESC, download.id"
         case .podcast(let id):
             conditions.append("episode.podcastId = ?")
             arguments += [id]

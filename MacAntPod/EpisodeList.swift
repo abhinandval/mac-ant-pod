@@ -110,6 +110,10 @@ struct EpisodeList: View {
             ContentUnavailableView(
                 "No History", systemImage: "clock.arrow.circlepath",
                 description: Text("Episodes you play appear here, newest first."))
+        case .downloads:
+            ContentUnavailableView(
+                "No Downloads", systemImage: "arrow.down.circle",
+                description: Text("Download episodes with ⌘D to play them offline."))
         case .all, .podcast:
             ContentUnavailableView("No Episodes", systemImage: "waveform")
         }

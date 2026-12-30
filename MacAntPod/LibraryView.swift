@@ -176,6 +176,7 @@ struct LibraryView: View {
         case .all: "All Episodes"
         case .favorites: "Favorites"
         case .history: "History"
+        case .downloads: "Downloads"
         case .podcast: model.selectedPodcast?.title ?? ""
         }
     }

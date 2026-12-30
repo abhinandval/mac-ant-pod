@@ -39,15 +39,33 @@ public struct EpisodeSummary: Codable, Identifiable, Hashable, Sendable, Fetchab
     public var queuePosition: Int?
     /// When the listener starred the episode, or nil when it isn't a favorite.
     public var favoritedAt: Date?
+    /// Nil when the listener hasn't asked to download the episode.
+    public var downloadState: DownloadState?
+    /// The name of the finished file in the downloads folder.
+    public var downloadFileName: String?
+    /// How much had arrived when the transfer last stopped; the size of the file once it has finished.
+    public var downloadReceivedBytes: Int64?
+    public var downloadTotalBytes: Int64?
+    /// Why the download failed, in a few words, and in full.
+    public var downloadError: String?
+    public var downloadErrorDetail: String?
+    public var downloadedAt: Date?
 
     public var isPlayed: Bool { playedAt != nil }
     public var isQueued: Bool { queuePosition != nil }
     public var isFavorite: Bool { favoritedAt != nil }
+    public var isDownloaded: Bool { downloadState == .downloaded }
+}
+
+public enum DownloadState: String, Codable, Sendable {
+    /// For its turn, or for a connection.
+    case waiting
+    case downloading, paused, failed, downloaded
 }
 
 /// Which episodes a list shows.
 public enum EpisodeFilter: Hashable, Sendable {
-    case all, inbox, queue, favorites, history
+    case all, inbox, queue, favorites, history, downloads
     case podcast(Int64)
 }
 
@@ -62,6 +80,17 @@ public enum PlayStateFilter: Hashable, Sendable, CaseIterable {
 public struct TriageCounts: Codable, Equatable, Sendable, FetchableRecord {
     public var inbox = 0
     public var queue = 0
+    public init() {}
+}
+
+public struct DownloadTotals: Codable, Equatable, Sendable, FetchableRecord {
+    /// Every download, whatever its state.
+    public var episodes = 0
+    public var downloading = 0
+    public var waiting = 0
+    public var failed = 0
+    /// What the finished files take up.
+    public var bytes: Int64 = 0
     public init() {}
 }
 
