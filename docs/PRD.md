@@ -1,6 +1,6 @@
 # PRD: MacAntPod, a native Mac podcast app inspired by AntennaPod
 
-Status: approved 2026-12-24. Phases 1 to 4 are built; phase 5, downloads, is next.
+Status: approved 2026-12-24. Phases 1 to 5 are built; phase 6, cleanup, is next.
 
 ## 1. Problem
 
@@ -90,7 +90,7 @@ Each phase ends with a usable app and merges to `main` on its own. Phases with n
 2. **Triage (built):** Inbox, Queue, played state, keyboard shortcuts, OPML, podcast search, show notes.
 3. **Interface design (built):** a UI kit (tokens, components and their states, patterns) and the screen designs, in `design/`, with the built screens reviewed against it and Apple's guidelines. Later phases build their screens from the kit.
 4. **Episode views (built):** All Episodes, Favorites and History.
-5. **Downloads:** download, pause, resume, retry and delete; a Downloads view; offline playback. Downloading also queues the episode.
+5. **Downloads (built):** download, pause, resume, retry and delete; a Downloads view; offline playback. Downloading also queues the episode.
 6. **Cleanup:** "Delete after playing" (off by default), the episode limit, and cleanup that never removes favorites or queued episodes. Needs 4 and 5.
 7. **Scheduled refresh:** a Settings window, refresh every 12 hours, and catching up on launch and wake.
 8. **Podcast screen and settings:** the podcast header with its actions and feed error (kit screens 2.18, 2.19 and 5.14), and per-podcast settings: new-episode action, speed, skip intro and outro, keep updated, and where new queue items go. Needs 7.
