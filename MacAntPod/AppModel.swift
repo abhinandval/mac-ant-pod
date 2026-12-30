@@ -78,6 +78,11 @@ final class AppModel {
         }
     }
 
+    func downloadCount(of podcast: Podcast) -> Int {
+        // Unsubscribing reports the same problem, if there is one.
+        (try? library.downloadedEpisodeIDs(podcastID: podcast.id).count) ?? 0
+    }
+
     func unsubscribe(_ podcast: Podcast) {
         Task {
             await perform {

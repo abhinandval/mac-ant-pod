@@ -148,13 +148,22 @@ struct LibraryView: View {
             presenting: model.podcastToRemove
         ) { podcast in
             Button("Unsubscribe", role: .destructive) { model.unsubscribe(podcast) }
-        } message: { _ in
-            Text("Its episodes and your listening progress will be removed from this Mac.")
+        } message: { podcast in
+            Text(unsubscribeMessage(downloads: model.downloadCount(of: podcast)))
         }
         .alert("Something Went Wrong", message: $model.errorMessage)
         .alert("Something Went Wrong", message: $browser.errorMessage)
         .alert("Something Went Wrong", message: $downloads.errorMessage)
         .alert("Can’t Play Episode", message: $player.errorMessage)
+    }
+
+    /// Says what goes for good (screen 2.21).
+    private func unsubscribeMessage(downloads: Int) -> LocalizedStringKey {
+        switch downloads {
+        case 0: "Its episodes and your listening progress will be removed from this Mac."
+        case 1: "Its episodes, 1 download and your listening progress will be removed from this Mac."
+        default: "Its episodes, \(downloads) downloads and your listening progress will be removed from this Mac."
+        }
     }
 
     /// The window stops shrinking where the open columns would no longer fit: the list keeps 320
