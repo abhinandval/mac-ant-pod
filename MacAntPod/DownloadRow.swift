@@ -88,7 +88,7 @@ struct DownloadRow: View {
             .buttonStyle(.borderless)
             .font(.system(size: 13))
             .frame(width: 24)
-            .foregroundStyle(state.isSelected ? .primary : .secondary)
+            .foregroundStyle(.secondary)
             .help(title)
     }
 

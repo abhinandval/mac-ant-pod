@@ -4,6 +4,7 @@ import SwiftUI
 struct OfflineBanner: View {
     let showDownloads: () -> Void
     let dismiss: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isStacked = false
 
     var body: some View {
@@ -37,7 +38,7 @@ struct OfflineBanner: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(.orange.opacity(0.14), in: .rect(cornerRadius: 10))
+        .background(.orange.opacity(colorScheme == .dark ? 0.22 : 0.14), in: .rect(cornerRadius: 10))
         // Below this width the message wraps and the button moves under it.
         .onGeometryChange(for: Bool.self) {
             $0.size.width < 600
