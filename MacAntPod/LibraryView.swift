@@ -22,6 +22,7 @@ struct LibraryView: View {
         @Bindable var model = model
         @Bindable var player = player
         @Bindable var browser = model.browser
+        @Bindable var downloads = model.downloads
 
         NavigationSplitView(columnVisibility: $columns) {
             List(
@@ -148,6 +149,7 @@ struct LibraryView: View {
         }
         .alert("Something Went Wrong", message: $model.errorMessage)
         .alert("Something Went Wrong", message: $browser.errorMessage)
+        .alert("Something Went Wrong", message: $downloads.errorMessage)
         .alert("Can’t Play Episode", message: $player.errorMessage)
     }
 

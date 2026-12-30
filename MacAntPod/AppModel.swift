@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 import PodcastCore
 
@@ -7,6 +8,7 @@ import PodcastCore
 final class AppModel {
     let player: Player
     let browser: EpisodeBrowser
+    let downloads: DownloadService
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let feeds: FeedService
 
@@ -25,16 +27,27 @@ final class AppModel {
     var importSummary: String?
     var errorMessage: String?
 
-    init(library: Library) {
+    init(library: Library, downloads: DownloadService) {
         self.library = library
+        self.downloads = downloads
         feeds = FeedService(library: library)
-        player = Player(library: library)
+        player = Player(library: library, downloads: downloads)
         browser = EpisodeBrowser(library: library, player: player)
     }
 
     var selectedPodcast: Podcast? {
         guard case .podcast(let id) = browser.filter else { return nil }
         return podcasts.first { $0.id == id }
+    }
+
+    /// Goes on with the downloads, and follows the network for as long as the app runs, even while its
+    /// window is closed.
+    func start() {
+        do { try downloads.start() } catch { errorMessage = error.localizedDescription }
+        Task {
+            // Anything but a certain "no" counts, such as a VPN that connects on demand.
+            for await path in NWPathMonitor() { downloads.isOnline = path.status != .unsatisfied }
+        }
     }
 
     func observePodcasts() async {
@@ -59,7 +72,7 @@ final class AppModel {
         Task {
             await perform {
                 if player.episode?.podcastId == podcast.id { player.stop() }
-                try await library.unsubscribe(podcastID: podcast.id)
+                try await downloads.unsubscribe(podcastID: podcast.id)
                 if browser.filter == .podcast(podcast.id) { browser.filter = .inbox }
             }
         }

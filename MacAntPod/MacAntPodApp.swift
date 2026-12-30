@@ -41,7 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             let folder = URL.applicationSupportDirectory.appending(path: "MacAntPod")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            model = AppModel(library: try Library(path: folder.appending(path: "library.sqlite").path))
+            let library = try Library(path: folder.appending(path: "library.sqlite").path)
+            let downloads = try DownloadService(library: library, folder: folder.appending(path: "Downloads"))
+            model = AppModel(library: library, downloads: downloads)
             launchError = nil
         } catch {
             model = nil
@@ -50,8 +52,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
     }
 
+    func applicationDidFinishLaunching(_: Notification) { model?.start() }
+
     // Listening continues after the window is closed.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
+
+    // Downloads need a moment to save where they were, or they would start over at the next launch.
+    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        guard let model else { return .terminateNow }
+        Task {
+            await model.downloads.suspend()
+            app.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func applicationWillTerminate(_: Notification) { model?.player.pause() }
 }

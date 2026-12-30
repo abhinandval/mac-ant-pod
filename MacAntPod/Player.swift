@@ -28,6 +28,7 @@ final class Player {
     }
 
     @ObservationIgnored private let library: Library
+    @ObservationIgnored private let downloads: DownloadService
     @ObservationIgnored private let engine = AVPlayer()
     @ObservationIgnored private let mediaControls = MediaControls()
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
@@ -41,8 +42,9 @@ final class Player {
     @ObservationIgnored private var lastSave = ContinuousClock.now
     @ObservationIgnored private var pausedAt: Date?
 
-    init(library: Library) {
+    init(library: Library, downloads: DownloadService) {
         self.library = library
+        self.downloads = downloads
         let saved = UserDefaults.standard.float(forKey: "playbackSpeed")
         speed = Self.speeds.contains(saved) ? saved : 1
         engine.defaultRate = speed
@@ -150,7 +152,10 @@ final class Player {
         isReady = false
         isBuffering = true
 
-        let item = AVPlayerItem(url: episode.audioURL)
+        // It may have been downloaded, or its file removed, since it became the current episode. If it
+        // can't be read again, the copy at hand is still good enough to play.
+        let latest = (try? library.episode(id: episode.id)) ?? episode
+        let item = AVPlayerItem(url: downloads.file(of: latest) ?? latest.audioURL)
         item.audioTimePitchAlgorithm = .timeDomain
         itemObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in self?.statusChanged(of: item) }
