@@ -18,6 +18,8 @@ public final class DownloadService {
         @Sendable (URL, Data?, @escaping @Sendable (TransferProgress) -> Void) async throws -> (URL, URLResponse)
 
     private static let maxConcurrentDownloads = 2
+    /// How often a download whose connection fails is picked up again before the listener hears of it.
+    private static let maxRetries = 3
 
     private struct Running {
         var task: Task<Void, Never>
@@ -30,20 +32,35 @@ public final class DownloadService {
     /// Set when the library or the disk refused something, not when one download fails.
     public var errorMessage: String?
 
+    /// Set by the app as the network comes and goes. Nothing starts while it is false.
+    public var isOnline = true {
+        didSet { if isOnline, !oldValue { startNext() } }
+    }
+
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let folder: URL
+    /// Where the system keeps partial files; the sandbox gives the app its own.
+    @ObservationIgnored private let temporaryFolder: URL
     @ObservationIgnored private let transfer: Transfer
+    @ObservationIgnored private let retryDelay: Duration
+    /// Set at launch and cleared at quit; nothing runs outside that time.
+    @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var running: [Int64: Running] = [:]
 
     public convenience init(library: Library, folder: URL) throws {
-        try self.init(library: library, folder: folder) {
+        try self.init(library: library, folder: folder, temporaryFolder: .temporaryDirectory) {
             try await FileTransfer.download($0, resumeData: $1, progress: $2)
         }
     }
 
-    init(library: Library, folder: URL, transfer: @escaping Transfer) throws {
+    init(
+        library: Library, folder: URL, temporaryFolder: URL, retryDelay: Duration = .seconds(5),
+        transfer: @escaping Transfer
+    ) throws {
         self.library = library
         self.folder = folder
+        self.temporaryFolder = temporaryFolder
+        self.retryDelay = retryDelay
         self.transfer = transfer
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // Every file can be fetched again, so backups needn't hold them.
@@ -58,6 +75,40 @@ public final class DownloadService {
         guard episode.isDownloaded, let name = episode.downloadFileName else { return nil }
         let file = folder.appending(path: name)
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
+
+    // MARK: Launching and quitting
+
+    /// Goes on with the downloads of the last launch, and clears files that no download refers to.
+    public func start() throws {
+        try library.requeueInterruptedDownloads()
+        try deleteLeftovers()
+        isStarted = true
+        startNext()
+    }
+
+    /// Stops all transfers and saves where they were, for the next `start`. Quitting should wait for this.
+    public func suspend() async {
+        isStarted = false
+        let tasks = running.values.map(\.task)
+        for task in tasks { task.cancel() }
+        for task in tasks { await task.value }
+        reportingErrors { try library.requeueInterruptedDownloads() }
+    }
+
+    private func deleteLeftovers() throws {
+        let kept = try library.downloadLeftovers()
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        where !kept.fileNames.contains(name) {
+            try deleteFile(named: name)
+        }
+        // The system never deletes the partial file of a transfer that was stopped but not resumed. Resume
+        // data holds that file's name. Failing here only wastes space, until the next launch tries again.
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: temporaryFolder.path)) ?? []
+        where name.hasPrefix("CFNetworkDownload_") && !kept.resumeData.contains(where: { $0.contains(Data(name.utf8)) })
+        {
+            try? FileManager.default.removeItem(at: temporaryFolder.appending(path: name))
+        }
     }
 
     // MARK: Commands
@@ -88,11 +139,16 @@ public final class DownloadService {
     }
 
     private func startNext() {
+        guard isStarted, isOnline else { return }
         reportingErrors {
             while running.count < Self.maxConcurrentDownloads,
                 let job = try library.nextDownload(excluding: Set(running.keys))
             {
                 try library.startDownload(job.episodeId)
+                // Shows the part that is already here until the first report comes.
+                progress[job.episodeId] = job.receivedBytes.map {
+                    DownloadProgress(received: $0, total: job.totalBytes)
+                }
                 running[job.episodeId] = Running(task: Task { await run(job) })
             }
         }
@@ -101,9 +157,7 @@ public final class DownloadService {
     private func run(_ job: Library.DownloadJob) async {
         let id = job.episodeId
         do {
-            let (file, response) = try await transfer(job.audioURL, job.resumeData) { [weak self] report in
-                Task { @MainActor in self?.record(report, for: id) }
-            }
+            let (file, response) = try await receive(job)
             try keep(file, response: response, for: job)
         } catch {
             reportingErrors { try settle(id, after: error) }
@@ -111,6 +165,28 @@ public final class DownloadService {
         progress[id] = nil
         running[id] = nil
         startNext()
+    }
+
+    /// Picks the transfer up again when the connection fails for a moment.
+    private func receive(_ job: Library.DownloadJob) async throws -> (URL, URLResponse) {
+        var resumeData = job.resumeData
+        var retries = 0
+        while true {
+            do {
+                return try await transfer(job.audioURL, resumeData) { [weak self] report in
+                    Task { @MainActor in self?.record(report, for: job.episodeId) }
+                }
+            } catch var stopped as TransferStopped where DownloadRules.isConnectionLoss(stopped.cause) {
+                // A transfer that never got through has nothing newer to go on from.
+                stopped.resumeData = stopped.resumeData ?? resumeData
+                resumeData = stopped.resumeData
+                retries += 1
+                // The system may take a moment to notice that the network is gone. A sleep that is
+                // cancelled ends at once, and the check below then keeps the resume data.
+                try? await Task.sleep(for: retryDelay)
+                if Task.isCancelled || !isOnline || retries > Self.maxRetries { throw stopped }
+            }
+        }
     }
 
     private func record(_ report: TransferProgress, for id: Int64) {
@@ -149,6 +225,7 @@ public final class DownloadService {
         // The listener paused or removed it, which the library already knows.
         if Task.isCancelled { return }
         let cause = stopped?.cause ?? error
+        if !isOnline, DownloadRules.isConnectionLoss(cause) { return try library.requeueDownload(id) }
         try library.failDownload(
             id, error: cause.localizedDescription,
             detail: (cause as? DownloadError)?.detail ?? cause.localizedDescription)

@@ -8,6 +8,8 @@ extension Library {
         var episodeId: Int64
         var audioURL: URL
         var resumeData: Data?
+        var receivedBytes: Int64?
+        var totalBytes: Int64?
     }
 
     /// Emits the totals over all downloads, then again when they change.
@@ -55,7 +57,8 @@ extension Library {
             try DownloadJob.fetchAll(
                 db,
                 sql: """
-                    SELECT download.episodeId, episode.audioURL, download.resumeData
+                    SELECT download.episodeId, episode.audioURL, download.resumeData,
+                           download.receivedBytes, download.totalBytes
                     FROM download JOIN episode ON episode.id = download.episodeId
                     WHERE download.state = 'waiting' ORDER BY download.id
                     """
@@ -66,6 +69,30 @@ extension Library {
 
     func startDownload(_ id: Int64) throws {
         try setDownload(id, "state = 'downloading'")
+    }
+
+    /// Puts a download back in its place among the waiting, unless the listener has paused or removed it.
+    func requeueDownload(_ id: Int64) throws {
+        try database.write {
+            try $0.execute(
+                sql: "UPDATE download SET state = 'waiting' WHERE episodeId = ? AND state = 'downloading'",
+                arguments: [id])
+        }
+    }
+
+    /// No transfer survives a quit or a crash, so whatever was running waits again.
+    func requeueInterruptedDownloads() throws {
+        try database.write { try $0.execute(sql: "UPDATE download SET state = 'waiting' WHERE state = 'downloading'") }
+    }
+
+    /// What must stay on disk: the finished files, and the partial files that resume data refers to.
+    func downloadLeftovers() throws -> (fileNames: Set<String>, resumeData: [Data]) {
+        try database.read { db in
+            (
+                try String.fetchSet(db, sql: "SELECT fileName FROM download WHERE fileName IS NOT NULL"),
+                try Data.fetchAll(db, sql: "SELECT resumeData FROM download WHERE resumeData IS NOT NULL")
+            )
+        }
     }
 
     func pauseDownloads(_ ids: [Int64]) throws {

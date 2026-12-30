@@ -49,18 +49,32 @@ actor FakeTransfers {
     let library: Library
     let transfers = FakeTransfers()
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let service: DownloadService
     let a: Int64, b: Int64, c: Int64
 
     init() async throws {
         library = try Library()
         (a, b, c) = try await library.addShow(["A", "B", "C"])
-        service = try DownloadService(library: library, folder: folder) { [transfers] in
+        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
+        service = try Self.service(library, folder, temporary, transfers)
+        try service.start()
+    }
+
+    static func service(_ library: Library, _ folder: URL, _ temporary: URL, _ transfers: FakeTransfers) throws
+        -> DownloadService
+    {
+        try DownloadService(
+            library: library, folder: folder, temporaryFolder: temporary, retryDelay: .milliseconds(20)
+        ) {
             try await transfers.run($0, $1, $2)
         }
     }
 
-    deinit { try? FileManager.default.removeItem(at: folder) }
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.removeItem(at: temporary)
+    }
 
     func state(_ id: Int64) throws -> DownloadState? { try library.episode(id: id)?.downloadState }
     func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
@@ -138,6 +152,83 @@ actor FakeTransfers {
         try await eventually { await transfers.running.isEmpty }
         // The cancelled transfer must not bring its download back.
         #expect(try state(b) == nil)
+    }
+
+    @Test func quittingSavesThePlaceForTheNextLaunch() async throws {
+        try service.download([a, b, c])
+        try await eventually { await transfers.running.count == 2 }
+        try service.pause([b])
+        try await eventually { await transfers.running["C"] != nil }
+        await service.suspend()
+        #expect(await transfers.running.isEmpty)
+        #expect(try state(a) == .waiting && state(b) == .paused && state(c) == .waiting)
+
+        let next = try Self.service(library, folder, temporary, transfers)
+        try next.start()
+        try await eventually { await transfers.running.count == 2 }
+        #expect(await transfers.started.suffix(2).map(\.name).sorted() == ["A", "C"])
+        #expect(await transfers.started.suffix(2).allSatisfy { $0.resumeData != nil })
+        // The listener paused B, so only the listener resumes it.
+        #expect(try state(b) == .paused)
+    }
+
+    @Test func aCrashLeavesDownloadsWaiting() async throws {
+        await service.suspend()
+        try library.requestDownloads([a])
+        try library.startDownload(a)
+        try Self.service(library, folder, temporary, transfers).start()
+        try await eventually { await transfers.started.map(\.name) == ["A"] }
+    }
+
+    @Test func launchingClearsFilesNobodyNeeds() async throws {
+        await service.suspend()
+        try library.requestDownloads([a, b])
+        _ = try library.finishDownload(a, fileName: "1.mp3", bytes: 1)
+        try library.pauseDownloads([b])
+        try library.saveDownloadProgress(
+            b, resumeData: Data("… CFNetworkDownload_kept.tmp …".utf8), received: 1, total: 2)
+        for name in ["1.mp3", "99.mp3"] { try Data("x".utf8).write(to: folder.appending(path: name)) }
+        for name in ["CFNetworkDownload_kept.tmp", "CFNetworkDownload_old.tmp", "other.tmp"] {
+            try Data("x".utf8).write(to: temporary.appending(path: name))
+        }
+        try Self.service(library, folder, temporary, transfers).start()
+        #expect(try files() == ["1.mp3"])
+        #expect(
+            try FileManager.default.contentsOfDirectory(atPath: temporary.path).sorted()
+                == ["CFNetworkDownload_kept.tmp", "other.tmp"])
+    }
+
+    @Test func waitsWhileOffline() async throws {
+        service.isOnline = false
+        try service.download([a])
+        #expect(try state(a) == .waiting)
+        service.isOnline = true
+        try await eventually { await transfers.running["A"] != nil }
+
+        let lost = TransferStopped(cause: URLError(.networkConnectionLost), resumeData: Data("half".utf8))
+        service.isOnline = false
+        await transfers.fail("A", lost)
+        try await eventually { try state(a) == .waiting }
+        service.isOnline = true
+        try await eventually { await transfers.running["A"] != nil }
+        #expect(await transfers.started.last?.resumeData == Data("half".utf8))
+    }
+
+    @Test func picksUpAfterAShortLossAndGivesUpInTheEnd() async throws {
+        try service.download([a])
+        let lost = TransferStopped(cause: URLError(.networkConnectionLost), resumeData: Data("half".utf8))
+        for attempt in 1...4 {
+            try await eventually { await transfers.running["A"] != nil }
+            #expect(await transfers.started.count == attempt)
+            #expect(try state(a) == .downloading)
+            await transfers.fail("A", lost)
+        }
+        try await eventually { try state(a) == .failed }
+        #expect(await transfers.started.count == 4)
+        // Trying again by hand still goes on from the same place.
+        try service.download([a])
+        try await eventually { await transfers.started.count == 5 }
+        #expect(await transfers.started.last?.resumeData == Data("half".utf8))
     }
 
     @Test func aMissingFileIsStreamedInstead() async throws {

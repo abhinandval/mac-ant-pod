@@ -28,6 +28,12 @@ public enum DownloadError: LocalizedError, Equatable {
 }
 
 enum DownloadRules {
+    /// Whether the connection failed, and not the server or the file.
+    static func isConnectionLoss(_ error: any Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut].contains(code)
+    }
+
     /// How long the rest takes at the speed so far; nil until the speed says something.
     static func secondsLeft(received: Int64, total: Int64?, since start: Int64, elapsed: Double) -> Double? {
         guard let total, elapsed >= 2, received > start else { return nil }
