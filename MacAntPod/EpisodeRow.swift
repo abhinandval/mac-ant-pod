@@ -37,6 +37,8 @@ struct EpisodeRowFrame<Detail: View, Trailing: View>: View {
     let state: RowState
     var showsArtwork = true
     let spokenDescription: String
+    /// Offered to VoiceOver when the details can be clicked, because they are spoken as one sentence.
+    var showDetails: (() -> Void)?
     @ViewBuilder let detail: Detail
     @ViewBuilder let trailing: Trailing
 
@@ -57,6 +59,9 @@ struct EpisodeRowFrame<Detail: View, Trailing: View>: View {
             // Spoken as one sentence, so state isn't lost when a narrow row hides its symbols.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenDescription)
+            .accessibilityActions {
+                if let showDetails { Button("Show Details", action: showDetails) }
+            }
             Spacer(minLength: 0)
             trailing
         }

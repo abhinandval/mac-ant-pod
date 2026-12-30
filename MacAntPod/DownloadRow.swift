@@ -10,13 +10,15 @@ struct DownloadRow: View {
     let run: (DownloadCommand) -> Void
     let remove: () -> Void
     @Environment(DownloadService.self) private var downloads
+    @State private var showsFailure = false
 
     var body: some View {
         // Read once, so one drawing never mixes two reports.
         let progress = downloads.progress(of: episode)
         EpisodeRowFrame(
             episode: episode, state: state,
-            spokenDescription: [episode.title, words(progress), episode.podcastTitle].joined(separator: ", ")
+            spokenDescription: [episode.title, words(progress), episode.podcastTitle].joined(separator: ", "),
+            showDetails: episode.downloadState == .failed ? { showsFailure = true } : nil
         ) {
             if [.downloading, .paused].contains(episode.downloadState) {
                 DownloadBar(
@@ -24,14 +26,47 @@ struct DownloadRow: View {
                     width: barWidth)
             }
             if episode.downloadState == .failed {
-                FailedSymbol(isSelected: state.isSelected)
-                Text(words(progress)).foregroundStyle(.primary).lineLimit(1)
+                Button {
+                    showsFailure = true
+                } label: {
+                    HStack(spacing: 8) {
+                        FailedSymbol(isSelected: state.isSelected)
+                        Text(words(progress)).foregroundStyle(.primary).lineLimit(1)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .help("Show why the download failed")
+                .popover(isPresented: $showsFailure, arrowEdge: .bottom) { failure }
             } else {
                 Text(words(progress)).monospacedDigit().lineLimit(1)
             }
         } trailing: {
             actions
         }
+    }
+
+    /// The whole reason, and what can be done about it (screen 4.3).
+    private var failure: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Download Failed").font(.headline)
+            Text(episode.downloadErrorDetail ?? words(downloads.progress(of: episode)))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("Try Again") {
+                    showsFailure = false
+                    run(.retry)
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                Button("Remove Download") {
+                    showsFailure = false
+                    remove()
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 300, alignment: .leading)
     }
 
     @ViewBuilder private var actions: some View {
