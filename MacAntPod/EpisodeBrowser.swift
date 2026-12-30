@@ -74,10 +74,13 @@ final class EpisodeBrowser {
     }
 
     func observeEpisodes() async {
+        let query = query
         await reportingErrors {
             let observation = library.observeEpisodes(
                 query.filter, playState: query.playState, titleContaining: query.search, limit: query.limit)
             for try await episodes in observation {
+                // A result can still arrive after the listener has moved on to another list.
+                guard query == self.query else { return }
                 self.episodes = episodes
                 // A row that search or a filter hid can't be seen or acted on, so it stops being selected.
                 selection.formIntersection(episodes.map(\.id))
