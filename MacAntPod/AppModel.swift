@@ -32,7 +32,7 @@ final class AppModel {
         self.downloads = downloads
         feeds = FeedService(library: library)
         player = Player(library: library, downloads: downloads)
-        browser = EpisodeBrowser(library: library, player: player)
+        browser = EpisodeBrowser(library: library, player: player, downloads: downloads)
     }
 
     var selectedPodcast: Podcast? {

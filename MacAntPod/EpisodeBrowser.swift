@@ -27,9 +27,11 @@ final class EpisodeBrowser {
     @ObservationIgnored weak var undoManager: UndoManager?
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let player: Player
+    @ObservationIgnored private let downloads: DownloadService
 
-    init(library: Library, player: Player) {
+    init(library: Library, player: Player, downloads: DownloadService) {
         self.library = library
+        self.downloads = downloads
         self.player = player
     }
 
@@ -123,7 +125,31 @@ final class EpisodeBrowser {
         reportingErrors { try library.enqueue(episodes.map(\.id), at: place) }
     }
 
-    /// The action behind the Delete key; nil where a list has nothing to remove from.
+    // MARK: Downloads
+
+    func run(_ command: DownloadCommand, on episodes: [EpisodeSummary]) {
+        let ids = episodes.map(\.id)
+        // A new download joins the queue, which takes it out of the Inbox.
+        if command == .download, filter == .inbox { moveSelection(past: ids) }
+        reportingErrors {
+            switch command {
+            case .download, .retry, .resume: try downloads.download(ids)
+            case .pause: try downloads.pause(ids)
+            }
+        }
+    }
+
+    /// Cancels unfinished downloads and deletes the files of finished ones. The episodes stay where they are.
+    func removeDownloads(of episodes: [EpisodeSummary]) {
+        let ids = episodes.filter { $0.downloadState != nil }.map(\.id)
+        if filter == .downloads { moveSelection(past: ids) }
+        reportingErrors { try downloads.remove(ids) }
+    }
+
+    // MARK: Removing and marking
+
+    /// What takes episodes out of the list on screen; nil where they can't be taken out. In Downloads, the
+    /// download commands do that.
     var removeTitle: String? {
         switch filter {
         case .inbox: "Remove from Inbox"

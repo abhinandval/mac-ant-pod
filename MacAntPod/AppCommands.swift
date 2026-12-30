@@ -114,6 +114,8 @@ struct EpisodeActions: View {
         Button(allFavorite ? "Remove from Favorites" : "Favorite") { browser.setFavorite(!allFavorite, episodes) }
             .keyboardShortcut(shortcut("f", [.command, .shift]))
         Divider()
+        downloadCommands
+        Divider()
         command("Show Notes", isAvailable: episodes.count == 1) {
             // The notes follow the selection, and a right-clicked row may not be selected.
             browser.selection = Set(episodes.map(\.id))
@@ -126,6 +128,28 @@ struct EpisodeActions: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(link.absoluteString, forType: .URL)
             NSPasteboard.general.setString(link.absoluteString, forType: .string)
+        }
+    }
+
+    @ViewBuilder private var downloadCommands: some View {
+        let next = DownloadCommand(for: episodes.map(\.downloadState))
+        command(title(next), isAvailable: next != nil) {
+            if let next { browser.run(next, on: episodes) }
+        }
+        .keyboardShortcut(shortcut("d", .command))
+        let states = episodes.compactMap(\.downloadState)
+        let isUnfinished = !states.isEmpty && states.allSatisfy { [.waiting, .downloading, .paused].contains($0) }
+        command(isUnfinished ? "Cancel Download" : "Remove Download", isAvailable: !states.isEmpty) {
+            browser.removeDownloads(of: episodes)
+        }
+    }
+
+    private func title(_ command: DownloadCommand?) -> LocalizedStringKey {
+        switch command {
+        case .download, nil: "Download"
+        case .retry: "Try Download Again"
+        case .resume: "Resume Download"
+        case .pause: "Pause Download"
         }
     }
 
