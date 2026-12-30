@@ -48,10 +48,12 @@ public enum DownloadCommand: Equatable, Sendable {
 }
 
 enum DownloadRules {
-    /// Whether the connection failed, and not the server or the file.
+    /// Whether the connection failed, and not the server or the file, so that trying again soon may help.
     static func isConnectionLoss(_ error: any Error) -> Bool {
         guard let code = (error as? URLError)?.code else { return false }
-        return [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut].contains(code)
+        // For a few seconds after the network returns, servers can't be looked up or reached yet.
+        let notReady: [URLError.Code] = [.cannotFindHost, .dnsLookupFailed, .cannotConnectToHost]
+        return ([.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut] + notReady).contains(code)
     }
 
     /// How long the rest takes at the speed so far; nil until the speed says something.

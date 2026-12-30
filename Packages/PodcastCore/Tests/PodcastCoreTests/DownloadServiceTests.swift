@@ -266,6 +266,16 @@ actor FakeTransfers {
         #expect(await transfers.started.last?.resumeData == Data("half".utf8))
     }
 
+    /// The system reports a network a few seconds before it can look up servers.
+    @Test(arguments: [URLError.Code.cannotFindHost, .dnsLookupFailed, .cannotConnectToHost])
+    func triesAgainWhenTheNetworkIsNotReadyYet(_ code: URLError.Code) async throws {
+        try service.download([a])
+        try await eventually { await transfers.running["A"] != nil }
+        await transfers.fail("A", TransferStopped(cause: URLError(code), resumeData: nil))
+        try await eventually { await transfers.started.count == 2 }
+        #expect(try state(a) == .downloading)
+    }
+
     @Test func unsubscribingStopsTransfersAndDeletesFiles() async throws {
         try service.download([a, b])
         try await eventually { await transfers.running.count == 2 }
