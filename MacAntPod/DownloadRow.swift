@@ -128,6 +128,8 @@ struct DownloadRow: View {
         let part = ByteCountFormatter()
         part.allowedUnits = total < 1_000_000 ? .useKB : total < 1_000_000_000 ? .useMB : .useGB
         part.includesUnit = false
+        // Keeps "7.0" as wide as "7.6", so the words after it stay still.
+        part.zeroPadsFractionDigits = true
         part.allowsNonnumericFormatting = false
         return String(localized: "\(part.string(fromByteCount: progress.received)) of \(size(total))")
     }
