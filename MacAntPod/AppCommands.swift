@@ -33,6 +33,7 @@ struct AppCommands: Commands {
             Button("All Episodes") { browser.filter = .all }.keyboardShortcut("3")
             Button("Favorites") { browser.filter = .favorites }.keyboardShortcut("4")
             Button("History") { browser.filter = .history }.keyboardShortcut("5")
+            Button("Downloads") { browser.filter = .downloads }.keyboardShortcut("6")
             Divider()
             PlayStatePicker(
                 selection: Binding {
@@ -142,6 +143,9 @@ struct EpisodeActions: View {
         command(isUnfinished ? "Cancel Download" : "Remove Download", isAvailable: !states.isEmpty) {
             browser.removeDownloads(of: episodes)
         }
+        // In Downloads this is what takes a row out of the list, so it has the key of the other lists.
+        .keyboardShortcut(
+            browser.filter == .downloads && !leavesEditingKeys ? shortcut(.delete, .command) : nil)
     }
 
     private func title(_ command: DownloadCommand?) -> LocalizedStringKey {

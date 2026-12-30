@@ -14,6 +14,7 @@ final class AppModel {
 
     private(set) var podcasts: [Podcast] = []
     private(set) var counts = TriageCounts()
+    private(set) var downloadTotals = DownloadTotals()
     private(set) var isRefreshing = false
     private(set) var isImporting = false
     var isAddingPodcast = false
@@ -56,6 +57,10 @@ final class AppModel {
 
     func observeCounts() async {
         await perform { for try await counts in library.observeTriageCounts() { self.counts = counts } }
+    }
+
+    func observeDownloadTotals() async {
+        await perform { for try await totals in library.observeDownloadTotals() { downloadTotals = totals } }
     }
 
     /// Subscribes, or finds the existing subscription. Returns the podcast's id.

@@ -43,16 +43,28 @@ struct EpisodeList: View {
 
     private func row(_ episode: EpisodeSummary) -> some View {
         let isCurrent = player.episode?.id == episode.id
-        return EpisodeRow(
-            episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
-            density: density,
-            state: RowState(
-                isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying,
-                isSelected: browser.selection.contains(episode.id))
-        ) {
-            browser.play(episode)
-        } unfavorite: {
-            browser.setFavorite(false, [episode])
+        let state = RowState(
+            isCurrent: isCurrent, isPlaying: isCurrent && player.isPlaying,
+            isSelected: browser.selection.contains(episode.id))
+        return Group {
+            if browser.filter == .downloads {
+                DownloadRow(episode: episode, density: density, state: state) {
+                    browser.play(episode)
+                } run: {
+                    browser.run($0, on: [episode])
+                } remove: {
+                    browser.removeDownloads(of: [episode])
+                }
+            } else {
+                EpisodeRow(
+                    episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
+                    density: density, state: state
+                ) {
+                    browser.play(episode)
+                } unfavorite: {
+                    browser.setFavorite(false, [episode])
+                }
+            }
         }
         .onAppear { browser.loadMoreIfNeeded(after: episode) }
     }
@@ -72,6 +84,7 @@ struct EpisodeList: View {
     }
 
     private var deleteAction: (() -> Void)? {
+        if browser.filter == .downloads { return { browser.removeDownloads(of: browser.selected) } }
         guard browser.removeTitle != nil else { return nil }
         return { browser.remove(browser.selected) }
     }

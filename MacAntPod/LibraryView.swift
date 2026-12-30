@@ -37,6 +37,9 @@ struct LibraryView: View {
                 Label("All Episodes", systemImage: "waveform").tag(EpisodeFilter.all)
                 Label("Favorites", systemImage: "star").tag(EpisodeFilter.favorites)
                 Label("History", systemImage: "clock.arrow.circlepath").tag(EpisodeFilter.history)
+                Label("Downloads", systemImage: "arrow.down.circle")
+                    .badge(model.downloadTotals.downloading + model.downloadTotals.waiting)
+                    .tag(EpisodeFilter.downloads)
                 Section("Podcasts") {
                     ForEach(model.podcasts) { podcast in
                         PodcastRow(podcast: podcast)
@@ -119,6 +122,7 @@ struct LibraryView: View {
         }
         .task { await model.observePodcasts() }
         .task { await model.observeCounts() }
+        .task { await model.observeDownloadTotals() }
         .onChange(of: columns) { UserDefaults.standard.set(columns == .detailOnly, forKey: "hidesSidebar") }
         .onChange(of: undoManager, initial: true) { browser.undoManager = undoManager }
         .onChange(of: isSearchFocused) { model.isSearchFocused = isSearchFocused }
@@ -166,9 +170,30 @@ struct LibraryView: View {
         String(localized: "MacAntPod Subscriptions \(Date.now.formatted(.iso8601.year().month().day()))")
     }
 
-    /// Says when the queue's order is locked (screen 2.9); empty elsewhere.
+    /// Says when the queue's order is locked (screen 2.9), and sums up Downloads (screen 4.1).
     private var subtitle: String {
-        model.browser.filter == .queue && model.browser.isQueueLocked ? String(localized: "Locked") : ""
+        switch model.browser.filter {
+        case .queue where model.browser.isQueueLocked: String(localized: "Locked")
+        case .downloads: downloadSummary
+        default: ""
+        }
+    }
+
+    /// What is going on, then what the files take up, such as "2 downloading · 1.2 GB".
+    private var downloadSummary: String {
+        let totals = model.downloadTotals
+        if totals.episodes == 0 { return String(localized: "No downloads") }
+        var parts: [String] = []
+        if totals.downloading > 0 {
+            parts.append(String(localized: "\(totals.downloading) downloading"))
+        } else if totals.waiting > 0 {
+            parts.append(String(localized: "\(totals.waiting) waiting"))
+        } else if totals.failed > 0 {
+            parts.append(String(localized: "\(totals.failed) failed"))
+        }
+        if totals.bytes > 0 { parts.append(totals.bytes.formatted(.byteCount(style: .file))) }
+        // Nothing runs, waits, failed or finished, so all of them are paused.
+        return parts.isEmpty ? String(localized: "\(totals.episodes) paused") : parts.joined(separator: " · ")
     }
 
     private var title: String {
