@@ -79,8 +79,11 @@ extension Library {
         }
     }
 
+    /// Resume data counts once. The partial file grows from here on, so after a crash the data would no
+    /// longer fit it, and the system would silently put the same part into the file twice.
     func startDownload(_ id: Int64) throws {
-        try setDownload(id, "state = 'downloading'")
+        try setDownload(
+            id, "state = 'downloading', resumeData = NULL, receivedBytes = NULL, totalBytes = NULL")
     }
 
     /// Puts a download back in its place among the waiting, unless the listener has paused or removed it.

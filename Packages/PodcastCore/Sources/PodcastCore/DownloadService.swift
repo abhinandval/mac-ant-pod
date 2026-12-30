@@ -185,18 +185,20 @@ public final class DownloadService {
         var resumeData = job.resumeData
         var retries = 0
         while true {
+            running[job.episodeId]?.start = nil
             do {
                 return try await transfer(job.audioURL, resumeData) { [weak self] report in
                     Task { @MainActor in self?.record(report, for: job.episodeId) }
                 }
             } catch var stopped as TransferStopped where DownloadRules.isConnectionLoss(stopped.cause) {
-                // A transfer that never got through has nothing newer to go on from.
-                stopped.resumeData = stopped.resumeData ?? resumeData
-                resumeData = stopped.resumeData
                 retries += 1
                 // The system may take a moment to notice that the network is gone. A sleep that is
                 // cancelled ends at once, and the check below then keeps the resume data.
                 try? await Task.sleep(for: retryDelay)
+                // A transfer that never got through leaves the partial file as it was, so the data it
+                // started with still fits.
+                if stopped.resumeData == nil, running[job.episodeId]?.start == nil { stopped.resumeData = resumeData }
+                resumeData = stopped.resumeData
                 if Task.isCancelled || !isOnline || retries > Self.maxRetries { throw stopped }
             }
         }

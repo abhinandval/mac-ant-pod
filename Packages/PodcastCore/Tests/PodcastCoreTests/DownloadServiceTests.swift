@@ -181,6 +181,40 @@ actor FakeTransfers {
         try await eventually { await transfers.started.map(\.name) == ["A"] }
     }
 
+    /// The partial file has grown past what the old resume data says, and going on from that data
+    /// would put the same part into the file twice.
+    @Test func aCrashDuringAResumedDownloadStartsItOver() async throws {
+        await service.suspend()
+        try library.requestDownloads([a])
+        try library.saveDownloadProgress(a, resumeData: Data("old".utf8), received: 1, total: 2)
+        let crashed = try Self.service(library, folder, temporary, transfers)
+        try crashed.start()
+        try await eventually { await transfers.started.last?.resumeData == Data("old".utf8) }
+
+        let next = try Self.service(library, folder, temporary, transfers)
+        try next.start()
+        try await eventually { await transfers.started.count == 2 }
+        #expect(await transfers.started.last?.resumeData == nil)
+    }
+
+    @Test func aRetryUsesOldResumeDataOnlyIfNothingArrivedSince() async throws {
+        await service.suspend()
+        try library.requestDownloads([a])
+        try library.saveDownloadProgress(a, resumeData: Data("old".utf8), received: 1, total: 100)
+        try service.start()
+        let lost = TransferStopped(cause: URLError(.networkConnectionLost), resumeData: nil)
+        try await eventually { await transfers.running["A"] != nil }
+        await transfers.fail("A", lost)
+        try await eventually { await transfers.started.count == 2 }
+        #expect(await transfers.started.last?.resumeData == Data("old".utf8))
+
+        await transfers.report("A", received: 50, total: 100)
+        try await eventually { service.progress[a]?.received == 50 }
+        await transfers.fail("A", lost)
+        try await eventually { await transfers.started.count == 3 }
+        #expect(await transfers.started.last?.resumeData == nil)
+    }
+
     @Test func launchingClearsFilesNobodyNeeds() async throws {
         await service.suspend()
         try library.requestDownloads([a, b])

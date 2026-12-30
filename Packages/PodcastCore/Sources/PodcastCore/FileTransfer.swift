@@ -97,7 +97,9 @@ private final class TransferDelegate: NSObject, URLSessionDownloadDelegate {
     func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         // The system deletes the file when this method returns.
         let file = Result {
-            let kept = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            // Named like the system's partial files, so the next launch clears it if the app quits right now.
+            let kept = FileManager.default.temporaryDirectory
+                .appending(path: "CFNetworkDownload_\(UUID().uuidString)")
             try FileManager.default.moveItem(at: location, to: kept)
             return kept
         }
