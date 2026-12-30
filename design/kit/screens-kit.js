@@ -67,8 +67,9 @@ function filterBar(w, selected = 'All') {
   return hbox({ name: 'Filter bar', w, h: 40, pad: [0, 20], gap: 10 }, [seg, spacer(), text('86 episodes', 'Subheadline', 'Label/Secondary')]);
 }
 function bannerNode(w, type, title, message, action) {
-  const b = setTexts(inst(COMPONENT_SETS.banner, { Type: type }), { Title: title, Message: message, ...(action ? { Action: action } : {}) });
-  b.resize(w - 40, b.height);
+  const stacked = w - 40 < BANNER_STACKS_BELOW;
+  const b = stacked ? bannerBox({ type, title, message, action, width: w - 40 }) : setTexts(inst(COMPONENT_SETS.banner, { Type: type, Layout: 'Inline' }), { Title: title, Message: message, ...(action ? { Action: action } : {}) });
+  if (!stacked) b.resize(w - 40, b.height);
   return hbox({ name: 'Banner area', w, pad: [8, 20] }, [b]);
 }
 

@@ -10,13 +10,13 @@ Every page has two columns: **Light on the left, Dark on the right**. Each frame
 | --- | --- |
 | Cover | How to use the kit, and its references |
 | Foundations | Color, typography, spacing and radius, materials, icons, layout and accessibility |
-| Components | 45 component sets with every size and state, including loaders and skeletons, toolbars, menus, popovers, alerts, empty views, banners, the mini player, notifications, drop targets and the storage meter |
+| Components | 44 component sets with every size and state, including loaders and skeletons, toolbars, menus, popovers, alerts, empty views, banners, the mini player, notifications, drop targets and the storage meter |
 | Patterns | Loading, selection and keyboard triage, queue reordering, errors, menus and shortcuts |
 | Screens · Start and add | 1.1–1.12: first launch, OPML drag and import, every Add Podcast state, a new podcast loading |
 | Screens · Library | 2.1–2.24: Inbox, Queue, All Episodes, search, Favorites, History, Subscriptions, a podcast and its settings, offline, and their empty, refreshing, error and menu states |
 | Screens · Playback | 3.1–3.12: every player state, speed and sleep timer menus, queue finished, the menu bar mini player, Now Playing |
 | Screens · Downloads and system | 4.1–4.12: downloads and their failures, low disk and cleanup, the Settings tabs, a notification, About, the narrow window |
-| Screens · Adaptive | 5.0–5.15: the size rules, display density and tiling, the window at Wide, Regular, Compact and minimum sizes, and how rows, the player bar, the toolbar, the grid and long titles adapt |
+| Screens · Adaptive | 5.0–5.17: the size rules, display density and tiling, the window at Wide, Regular, Compact and minimum sizes, and how rows, the player bar, the toolbar, the grid and long titles adapt |
 
 Screens are numbered so issues and pull requests can point to one, for example "screen 2.6".
 

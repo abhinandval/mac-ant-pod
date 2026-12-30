@@ -256,27 +256,6 @@ function progressSet() {
   return variants('Progress', list, { cols: 5 });
 }
 
-function ring(d, p, color = 'Accent') {
-  const f = box({ name: 'Ring', w: d, h: d });
-  add(f, [circle(d, 'Control/Track', { arc: { startingAngle: 0, endingAngle: Math.PI * 2, innerRadius: 0.78 }, name: 'Track' }), { abs: [0, 0] }]);
-  if (p > 0) add(f, [circle(d, color, { arc: { startingAngle: -Math.PI / 2, endingAngle: -Math.PI / 2 + Math.PI * 2 * p, innerRadius: 0.78 }, name: 'Progress' }), { abs: [0, 0] }]);
-  return f;
-}
-function downloadSet() {
-  const states = ['Not downloaded', 'Queued', 'Downloading 30%', 'Downloading 70%', 'Paused', 'Downloaded', 'Failed'];
-  const list = states.map((state) => ({ props: { State: state }, build: () => {
-    const f = box({ component: true, w: 20, h: 20 });
-    if (state === 'Not downloaded') add(f, icon('arrow.down.circle', 15, 'Label/Secondary', 20));
-    if (state === 'Queued') { const r = ring(18, 0); r.findOne((n) => n.name === 'Track').opacity = 1; add(f, [r, { abs: [1, 1] }]); add(f, [icon('arrow.down', 8, 'Label/Tertiary', 10), { abs: [5, 5] }]); }
-    if (state.startsWith('Downloading')) { add(f, [ring(18, parseInt(state.split(' ')[1]) / 100), { abs: [1, 1] }]); add(f, [rect(6, 6, 'Accent', { radius: 1.5, name: 'Stop' }), { abs: [7, 7] }]); }
-    if (state === 'Paused') { add(f, [ring(18, 0.45, 'Label/Tertiary'), { abs: [1, 1] }]); add(f, [icon('arrow.down', 8, 'Label/Secondary', 10), { abs: [5, 5] }]); }
-    if (state === 'Downloaded') add(f, icon('arrow.down.circle.fill', 15, 'Label/Secondary', 20));
-    if (state === 'Failed') add(f, icon('exclamationmark.circle', 15, 'Status/Error', 20));
-    return f;
-  } }));
-  return variants('Download button', list, { gapX: 32 });
-}
-
 function badgeSet() {
   const types = {
     'Count': ['12', 'Fill/Primary', 'Label/Secondary', null],
@@ -341,31 +320,37 @@ function artworkSet() {
 
 // Row width decides what fits: Regular (600+), Compact (420-599) and Narrow (below 420). The title and play button always stay.
 const rowDensity = (width) => (width >= 600 ? 'Regular' : width >= 420 ? 'Compact' : 'Narrow');
+// A status is how far the listener got, the download, or both, such as 'Played, Downloaded'.
+const DOWNLOAD_STATUSES = ['Waiting', 'Downloading', 'Paused', 'Downloaded', 'Failed'];
 function episodeRow({ state, status, artwork = true, queued = true, favorite = false, label = 'PM', seed = 0, title = 'Why prices feel higher than the numbers say', podcast = 'Planet Money', date = '24 Dec 2026', component = true, width = 760, height = 56, line = true }) {
   const density = rowDensity(width);
   const sel = state === 'Selected';
   const playing = state === 'Now playing';
-  const muted = status === 'Played';
+  const download = DOWNLOAD_STATUSES.find((s) => status.endsWith(s));
+  const heard = ['In progress', 'Played'].find((s) => status.startsWith(s)) || 'Unplayed';
+  const muted = heard === 'Played';
   const fg = (c) => (sel ? 'Label/On accent' : c);
-  const unplayed = status === 'Unplayed' || status === 'Downloading' || status === 'Downloaded' || status === 'Failed';
-  const duration = status === 'In progress' ? '12 min left' : '32 min';
+  const unplayed = heard === 'Unplayed';
+  const duration = heard === 'In progress' ? '12 min left' : '32 min';
   const lead = box({ name: 'Indicator', w: 10, h: 10, dir: 'h', justify: 'center', align: 'center' }, [
     playing ? icon('waveform', 9, fg('Accent'), 10) : unplayed ? circle(8, fg('Status/Unplayed')) : null,
   ]);
   const meta = [];
-  if (status === 'Downloading') meta.push(hbox({ gap: 6 }, [progressBar(density === 'Regular' ? 60 : 40, 0.43, { h: 6, color: fg('Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }), density === 'Regular' ? text('43%', 'Subheadline', fg('Label/Secondary')) : null]));
-  if (status === 'Downloaded') meta.push(icon('arrow.down.circle.fill', 11, fg('Label/Secondary'), 14));
-  if (status === 'Failed') meta.push(hbox({ gap: 4 }, [icon('exclamationmark.circle', 11, fg('Status/Error'), 14), text(density === 'Regular' ? 'Download failed' : 'Failed', 'Subheadline', fg('Label/Primary'))]));
+  if (download === 'Waiting') meta.push(icon('arrow.down.circle.dotted', 11, fg('Label/Secondary'), 14));
+  if (download === 'Paused') meta.push(hbox({ gap: 6 }, [density === 'Regular' ? progressBar(60, 0.43, { h: 6, color: fg('Label/Tertiary'), track: sel ? 'Fill/On accent' : 'Control/Track' }) : null, text('Paused', 'Subheadline', fg('Label/Secondary'))]));
+  if (download === 'Downloading') meta.push(hbox({ gap: 6 }, [progressBar(density === 'Regular' ? 60 : 40, 0.43, { h: 6, color: fg('Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }), density === 'Regular' ? text('43%', 'Subheadline', fg('Label/Secondary')) : null]));
+  if (download === 'Downloaded') meta.push(icon('arrow.down.circle.fill', 11, fg('Label/Secondary'), 14));
+  if (download === 'Failed') meta.push(hbox({ gap: 4 }, [icon('exclamationmark.circle', 11, fg('Status/Error'), 14), text(density === 'Regular' ? 'Download failed' : 'Failed', 'Subheadline', fg('Label/Primary'))]));
   // The star shows only on favorites; clicking it unmarks one. Marking is in the menus and ⇧⌘F.
   if (favorite) meta.push(icon('star.fill', 11, fg('Status/Favorite'), 14));
   if (queued && density === 'Regular') meta.push(icon('list.number', 11, fg('Label/Secondary'), 14));
-  if (status === 'Played') meta.push(icon('checkmark', 11, fg('Label/Secondary'), 14));
+  if (muted) meta.push(icon('checkmark', 11, fg('Label/Secondary'), 14));
   else if (density !== 'Narrow') meta.push(text(duration, 'Subheadline', fg('Label/Secondary'), { name: 'Duration' }));
   const statusBox = hbox({ name: 'Status', gap: 8 }, meta);
   const textW = Math.max(80, width - 20 - 16 - 10 - (artwork ? 48 : 0) - 24 - 24 - (meta.length ? statusBox.width + 8 : 0));
   const shortDate = date.replace(/ \d{4}$/, '');
-  const subText = density === 'Narrow' ? `${podcast} · ${shortDate}${status === 'Played' ? '' : ' · ' + duration}` : `${podcast} · ${date}`;
-  const progress = status === 'In progress' ? progressBar(40, 0.4, { h: 6, color: fg('Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }) : null;
+  const subText = density === 'Narrow' ? `${podcast} · ${shortDate}${muted ? '' : ' · ' + duration}` : `${podcast} · ${date}`;
+  const progress = heard === 'In progress' ? progressBar(40, 0.4, { h: 6, color: fg('Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }) : null;
   const subW = textW - (progress ? 48 : 0);
   const subNode = text(subText, 'Subheadline', fg('Label/Secondary'), { name: 'Subtitle' });
   if (subNode.width > subW) { subNode.textAutoResize = 'NONE'; subNode.resize(subW, subNode.height); subNode.textTruncation = 'ENDING'; subNode.maxLines = 1; }
@@ -401,7 +386,7 @@ function joinRows(rows) {
 }
 function episodeRowSet() {
   const list = [];
-  const statuses = ['Unplayed', 'In progress', 'Played', 'Downloading', 'Downloaded', 'Failed'];
+  const statuses = ['Unplayed', 'In progress', 'Played', 'Waiting', 'Downloading', 'Paused', 'Downloaded', 'Failed', 'In progress, Downloaded', 'Played, Downloaded'];
   for (const pair of [['Default', 'Now playing'], ['Selected', 'Selected unfocused']]) for (const status of statuses) for (const state of pair) {
     list.push({ props: { Status: status, State: state, Favorite: 'No' }, build: () => episodeRow({ state, status }) });
   }
@@ -447,28 +432,47 @@ function searchResultSet() {
   return variants('Search result row', list, { cols: 2, fill: 'Background/Content' });
 }
 
+// What each state says and the actions it offers. Regular width adds the time left.
 const DOWNLOAD_STATES = {
-  Queued: ['Waiting…', 0, 'xmark'], Downloading: ['12.4 of 48 MB · 1 min left', 0.26, 'pause.fill'], Paused: ['Paused · 12.4 of 48 MB', 0.26, 'play.fill'],
-  Failed: ['The server didn’t respond.', 0, 'arrow.clockwise'], Completed: ['48 MB · Downloaded today', 1, 'trash'],
+  Downloading: ['12.4 of 48 MB', 0.26, ['pause.fill']], Waiting: ['Waiting…', 0, ['xmark']], 'No connection': ['Waiting for a connection…', 0, ['xmark']],
+  Paused: ['Paused · 12.4 of 48 MB', 0.26, ['arrow.down.circle']], Failed: ['The server didn’t respond.', 0, ['arrow.clockwise']], Downloaded: ['48 MB · Downloaded today', 1, ['trash', 'play.circle']],
 };
-function downloadRowNode(state, title = 'Syntax: Episode 900', seed = 4, label = 'SY', width = 760, component = false) {
-  const [detail, p, action] = DOWNLOAD_STATES[state];
-  return hbox({ component, name: 'Download row', w: width, h: 56, pad: [0, 20], gap: 10 }, [
+// Shares its frame with the episode row, so artwork, titles and lines sit in the same place in every list.
+function downloadRow({ state = 'Default', status, title = 'Syntax: Episode 900', seed = 4, label = 'SY', width = 760, detail = DOWNLOAD_STATES[status][0], component = false }) {
+  const density = rowDensity(width);
+  const sel = state === 'Selected';
+  const playing = state === 'Now playing';
+  const fg = (c) => (sel ? 'Label/On accent' : c);
+  const [, value, actions] = DOWNLOAD_STATES[status];
+  const actionsW = actions.length * 32;
+  const textW = width - 20 - 16 - 18 - 48 - actionsW;
+  const bar = value > 0 && value < 1 ? progressBar({ Regular: 160, Compact: 80, Narrow: 40 }[density], value, { h: 6, color: fg(status === 'Paused' ? 'Label/Tertiary' : 'Accent'), track: sel ? 'Fill/On accent' : 'Control/Track' }) : null;
+  const words = detail + (status === 'Downloading' && density !== 'Narrow' ? ' · 1 min left' : '');
+  const row = hbox({ name: 'Row', h: 56, pad: [0, 10, 0, 6], gap: 8, radius: 8, fill: { Selected: 'Selection/Focused', 'Selected unfocused': 'Selection/Unfocused' }[state] || null }, [
+    box({ name: 'Indicator', w: 10, h: 10, dir: 'h', justify: 'center', align: 'center' }, [playing ? icon('waveform', 9, 'Accent', 10) : circle(8, fg('Status/Unplayed'))]),
     artImage(40, seed, label),
-    [vbox({ gap: 3 }, [
-      text(title, 'Body', 'Label/Primary', { name: 'Title' }),
+    [vbox({ name: 'Text', gap: 2 }, [
+      text(title, 'Body Emphasized', fg('Label/Primary'), { name: 'Title', truncate: textW }),
       hbox({ gap: 8 }, [
-        state === 'Downloading' || state === 'Paused' ? progressBar(160, p, { h: 6, color: state === 'Paused' ? 'Label/Tertiary' : 'Accent' }) : null,
-        state === 'Failed' ? icon('exclamationmark.circle', 10, 'Status/Error', 12) : null,
-        text(detail, 'Subheadline', state === 'Failed' ? 'Label/Primary' : 'Label/Secondary', { name: 'Detail' }),
+        bar,
+        status === 'Failed' ? icon('exclamationmark.circle', 11, fg('Status/Error'), 14) : null,
+        text(words, 'Subheadline', fg(status === 'Failed' ? 'Label/Primary' : 'Label/Secondary'), { name: 'Detail' }),
       ]),
     ]), { grow: 1 }],
-    hbox({ w: 28, h: 28, justify: 'center', radius: 6 }, [icon(action, 13, 'Label/Secondary', 18)]),
+    ...actions.map((a) => (a === 'play.circle' ? icon(playing ? 'pause.circle.fill' : a, 19, fg(playing ? 'Accent' : 'Label/Secondary'), 24) : icon(a, 13, fg('Label/Secondary'), 24))),
+  ]);
+  return hbox({ component, name: 'Download row', w: width, h: 56, pad: [0, 10] }, [
+    [row, { fillW: true }],
+    state.startsWith('Selected') ? null : [rect(width - 98, 1, 'Separator', { name: 'Row line' }), { abs: [82, 55] }],
   ]);
 }
 function downloadRowSet() {
-  const list = Object.keys(DOWNLOAD_STATES).map((state) => ({ props: { State: state }, build: () => downloadRowNode(state, undefined, undefined, undefined, 760, true) }));
-  return variants('Download row', list, { cols: 1, gapY: 4, fill: 'Background/Content' });
+  const list = [];
+  for (const state of ['Default', 'Selected', 'Selected unfocused']) for (const status of Object.keys(DOWNLOAD_STATES)) {
+    list.push({ props: { Status: status, State: state }, build: () => downloadRow({ status, state, component: true }) });
+  }
+  list.push({ props: { Status: 'Downloaded', State: 'Now playing' }, build: () => downloadRow({ status: 'Downloaded', state: 'Now playing', component: true }) });
+  return variants('Download row', list, { cols: 1, gapY: 8, fill: 'Background/Content' });
 }
 
 function chapterRowSet() {
@@ -579,6 +583,13 @@ function menuSet(itemSet) {
       item('Download'), sep(),
       item('Show Notes'), item('Copy Link'),
     ]) },
+    // The download commands follow its state; the rest of the menu stays as in Episode.
+    ...[['Downloading', ['Pause Download', 'Cancel Download']], ['Paused', ['Resume Download', 'Cancel Download']], ['Failed', ['Try Download Again', 'Remove Download']], ['Downloaded', ['Remove Download']]].map(([status, commands]) => ({ props: { Context: `${status} episode` }, build: () => menu([
+      item('Play', 'Highlighted'), item('Play Next'), item('Add to Queue'), sep(),
+      item('Mark as Played'), item('Favorite'), sep(),
+      ...commands.map((c) => item(c)), sep(),
+      item('Show Notes'), item('Copy Link'),
+    ]) })),
     { props: { Context: 'Speed' }, build: () => menu(['0.8×', '1×', '1.2×', '1.5×', '1.75×', '2×'].map((v) => item(v, v === '1.5×' ? 'Highlighted' : 'Default', v === '1.2×' ? 'Checked' : 'Plain')).concat([sep(), item('Use for This Podcast')])) },
     { props: { Context: 'Sleep timer' }, build: () => menu([item('Off', 'Default', 'Checked'), sep(), ...['In 5 Minutes', 'In 15 Minutes', 'In 30 Minutes', 'In 45 Minutes', 'In 1 Hour'].map((v) => item(v, v === 'In 15 Minutes' ? 'Highlighted' : 'Default')), item('At End of Episode')]) },
     { props: { Context: 'Sort' }, build: () => menu([item('Manual Order', 'Default', 'Checked'), sep(), item('Newest First', 'Highlighted'), item('Oldest First'), item('Shortest First'), item('Podcast Name'), sep(), item('Lock Queue')]) },
@@ -609,7 +620,7 @@ function alertBox({ title, message, primary = 'OK', cancel = null, destructive =
 }
 function alertSet() {
   const types = {
-    Destructive: { title: 'Unsubscribe from “Planet Money”?', message: 'Its downloaded episodes are deleted. Your listening history stays.', primary: 'Unsubscribe', cancel: 'Cancel', destructive: true },
+    Destructive: { title: 'Unsubscribe from “Planet Money”?', message: 'Its episodes, 4 downloads and your listening progress will be removed from this Mac.', primary: 'Unsubscribe', cancel: 'Cancel', destructive: true },
     Informational: { title: 'Imported 24 podcasts', message: '2 feeds couldn’t be reached. They’ll be tried again at the next refresh.' },
     Error: { title: 'Couldn’t import the file', message: 'The file isn’t an OPML subscription list.' },
   };
@@ -644,19 +655,29 @@ function emptyStateSet() {
   return variants('Empty state', Object.entries(EMPTY_TYPES).map(([type, o]) => ({ props: { Type: type }, build: () => emptyView({ ...o, component: true }) })), { cols: 3, gapX: 32, fill: 'Background/Content' });
 }
 
+const BANNER_TYPES = {
+  Error: ['exclamationmark.triangle.fill', 'Status/Error', 'Status/Error subtle', '2 podcasts couldn’t refresh', 'Planet Money and Syntax didn’t respond.', 'Try Again'],
+  Warning: ['exclamationmark.triangle.fill', 'Status/Warning', 'Status/Warning subtle', 'Downloads are paused', 'Your disk is almost full. Delete played episodes to make room.', 'Clean Up…'],
+  Info: ['info.circle', 'Accent', 'Status/Info subtle', '20 new episodes', 'Your podcasts were refreshed while the Mac was asleep.', 'Show'],
+};
+// Below this width the message wraps and the button moves under it.
+const BANNER_STACKS_BELOW = 600;
+function bannerBox({ type, title, message, action, width, component = false }) {
+  const [sym, fg, bg] = BANNER_TYPES[type];
+  const stacked = width < BANNER_STACKS_BELOW;
+  const button = action ? hbox({ name: 'Action button', h: 20, pad: [0, 10], radius: 5, fill: 'Control/Background' }, [text(action, 'Subheadline', 'Label/Primary', { name: 'Action' })]) : null;
+  return hbox({ component, name: 'Banner', w: width, pad: [10, 12], gap: 10, radius: 10, fill: bg, align: stacked ? 'start' : 'center' }, [
+    icon(sym, 14, fg, 18),
+    [vbox({ gap: stacked ? 6 : 0 }, [
+      vbox({ gap: 1 }, [text(title, 'Body Emphasized', 'Label/Primary', { name: 'Title' }), text(message, 'Callout', 'Label/Secondary', { name: 'Message', ...(stacked ? { w: width - 80 } : {}) })]),
+      stacked ? button : null,
+    ]), { grow: 1 }],
+    stacked ? null : button,
+    icon('xmark', 10, 'Label/Secondary', 18),
+  ]);
+}
 function bannerSet() {
-  const types = {
-    Error: ['exclamationmark.triangle.fill', 'Status/Error', 'Status/Error subtle', '2 podcasts couldn’t refresh', 'Planet Money and Syntax didn’t respond.', 'Try Again'],
-    Warning: ['exclamationmark.triangle.fill', 'Status/Warning', 'Status/Warning subtle', 'Downloads are paused', 'Your disk is almost full. Delete played episodes to make room.', 'Clean Up…'],
-    Info: ['info.circle', 'Accent', 'Status/Info subtle', '20 new episodes', 'Your podcasts were refreshed while the Mac was asleep.', 'Show'],
-  };
-  const list = Object.entries(types).map(([type, [sym, fg, bg, title, msg, action]]) => ({ props: { Type: type }, build: () =>
-    hbox({ component: true, w: 720, pad: [10, 12], gap: 10, radius: 10, fill: bg }, [
-      icon(sym, 14, fg, 18),
-      [vbox({ gap: 1 }, [text(title, 'Body Emphasized', 'Label/Primary', { name: 'Title' }), text(msg, 'Callout', 'Label/Secondary', { name: 'Message' })]), { grow: 1 }],
-      hbox({ name: 'Action button', h: 20, pad: [0, 10], radius: 5, fill: 'Control/Background' }, [text(action, 'Subheadline', 'Label/Primary', { name: 'Action' })]),
-      icon('xmark', 10, 'Label/Secondary', 18),
-    ]) }));
+  const list = Object.entries(BANNER_TYPES).flatMap(([type, [, , , title, message, action]]) => [720, 460].map((width) => ({ props: { Type: type, Layout: width < BANNER_STACKS_BELOW ? 'Stacked' : 'Inline' }, build: () => bannerBox({ type, title, message, action, width, component: true }) })));
   return variants('Banner', list, { cols: 1, gapY: 12, fill: 'Background/Content' });
 }
 
@@ -746,7 +767,7 @@ function buildComponents(page) {
   const S = COMPONENT_SETS;
   S.button = buttonSet(); S.iconButton = iconButtonSet(); S.toolbarGroup = toolbarGroupSet(); S.segmented = segmentedSet(); S.popup = popupSet();
   S.checkbox = checkboxSet(); S.radio = radioSet(); S.switch = switchSet(); S.stepper = stepperSet(); S.textField = textFieldSet(); S.search = searchFieldSet();
-  S.slider = sliderSet(); S.progress = progressSet(); S.download = downloadSet(); S.badge = badgeSet();
+  S.slider = sliderSet(); S.progress = progressSet(); S.badge = badgeSet();
   S.sidebarItem = sidebarItemSet(); S.sidebarHeader = sidebarHeaderSet(); S.artwork = artworkSet(); S.episodeRow = episodeRowSet(); S.listHeader = listHeaderSet();
   S.podcastTile = podcastTileSet(); S.searchResult = searchResultSet(); S.downloadRow = downloadRowSet(); S.chapterRow = chapterRowSet(); S.playerBar = playerBarSet();
   S.menuItem = menuItemSet(); S.menu = menuSet(S.menuItem); S.tooltip = tooltipSet(); S.alert = alertSet(); S.empty = emptyStateSet(); S.banner = bannerSet();
@@ -770,23 +791,22 @@ function buildComponents(page) {
     componentSection('Search field', 'The toolbar’s search, which filters the current list. It shrinks with the window and becomes a button when there is no room. In code: .searchable.', S.search, ['Searching shows a small spinner in place of the clear button.', 'Escape clears the field, then leaves it.']),
     componentSection('Slider', 'Chooses a value from a continuous range, such as volume, or from steps, such as playback speed. Mini is the player bar’s scrubber.', S.slider, ['Show the value next to a stepped slider (1.2×).', 'Playback only seeks when the knob is released.']),
     componentSection('Progress', 'Determinate bars for work with a known end, spinners for short waits without one.', S.progress, ['Use a spinner only for waits under a few seconds; show a bar or text for longer work.', 'Indeterminate bars move a segment from side to side.']),
-    componentSection('Download button', 'Shows and controls one episode’s download. The ring fills as it downloads; clicking it stops the download.', S.download, ['Failed opens the reason and offers Try Again.', 'Downloaded episodes play offline; the symbol stays secondary, not accent.']),
     componentSection('Badge', 'Small counts and statuses. Counts sit in the sidebar; status badges sit in rows and notes.', S.badge, ['Never use a badge for something that needs action; use a banner instead.']),
     componentSection('Sidebar item and header', 'Places (Inbox, Queue, Episodes, Downloads) and podcasts. Selected is the accent when the sidebar has focus, gray when it doesn’t. Drop target shows where a dragged OPML file or episode will land.', S.sidebarItem,
       ['Place symbols are accent-colored; podcast rows show 20-point artwork.', 'Counts are unplayed (Inbox) or queued (Queue) episodes; hide zero.', 'A podcast whose refresh failed shows the warning symbol; its error is in the podcast view.']),
     componentSection('Sidebar header', 'Section title in the sidebar. Hover reveals the collapse chevron.', S.sidebarHeader, []),
     componentSection('Artwork', 'Podcast and episode artwork in five sizes. The radius is one eighth of the size. Placeholder shows while there is no image; Loading while it downloads.', S.artwork, ['Never stretch artwork; fill the square and clip.', 'Artwork is decorative for VoiceOver; the title carries the meaning.']),
     componentSection('Episode row', 'The core list row, used in the Inbox, Queue, All Episodes, Favorites, History and podcast views. A blue dot and bold title mark unplayed episodes; the current episode shows a waveform and an accent pause button, while its title keeps the label color.', S.episodeRow,
-      ['Artwork hides in a single podcast’s list, where it would repeat.', 'The status area shows, in order: download state, favorite, queued, then time left or played.', 'A yellow star marks a favorite; clicking it unmarks the episode. Mark one from the menus or with ⇧⌘F.', 'Every state is spoken: “Unplayed, 32 minutes, favorite, in the queue, downloaded.”', 'Selection follows the list focus: accent when focused, gray when not.'], { stack: true }),
+      ['Artwork hides in a single podcast’s list, where it would repeat.', 'The download state is separate from how far the listener got, so a played episode can be downloaded too.', 'The status area shows, in order: download state, favorite, queued, then time left or played.', 'A yellow star marks a favorite; clicking it unmarks the episode. Mark one from the menus or with ⇧⌘F.', 'Every state is spoken: “Unplayed, 32 minutes, favorite, in the queue, downloaded.”', 'Selection follows the list focus: accent when focused, gray when not.'], { stack: true }),
     componentSection('List section header', 'Groups rows by date in long lists. Sticky headers use the bar material while content scrolls under them.', S.listHeader, []),
     componentSection('Podcast tile', 'Grid item in the Subscriptions view.', S.podcastTile, ['The subtitle shows new episodes, or the refresh error.']),
     componentSection('Search result row', 'A podcast found in the directory, with its subscribe action.', S.searchResult, []),
-    componentSection('Download row', 'One item in the Downloads view, with its progress and the one action that fits its state.', S.downloadRow, []),
+    componentSection('Download row', 'One item in the Downloads view, with its progress and the actions that fit its state. It lines up with the episode row.', S.downloadRow, ['Finished downloads play from here; the trash removes the file and leaves the episode in the Queue.', 'Clicking the reason of a failed download shows it in full.', 'Cancel is in the context menu and on the Delete key; a waiting download also has a button for it.', 'Rows select and open a context menu like every other list.'], { stack: true }),
     componentSection('Chapter row', 'One chapter in the inspector. Clicking it plays from that time.', S.chapterRow, []),
     componentSection('Player bar', 'Along the bottom of the window, right of the sidebar, while an episode is loaded; it runs under the notes. Buffering replaces the remaining time with a spinner; Error says what failed and offers to try again.', S.playerBar,
       ['Times use monospaced digits.', 'Play/Pause is the largest control and answers to Space anywhere in the window.', 'Speed shows its value; AirPlay uses the system route picker.'], { stack: true }),
     componentSection('Menu item', 'Rows of menus and context menus. Shortcuts align right in Label/Secondary.', S.menuItem, []),
-    componentSection('Menu', 'Context menus and pull-down menus, built from Menu item instances. The menu bar has the same commands and shows their shortcuts.', S.menu, ['Group commands by kind: play, state, download, info.', 'Every context-menu command also exists in the main menu.', 'Context menus show no shortcuts and leave out what doesn’t apply, instead of dimming it.', 'Move Up and Move Down appear only in the Queue, and not while it is locked.']),
+    componentSection('Menu', 'Context menus and pull-down menus, built from Menu item instances. The menu bar has the same commands and shows their shortcuts.', S.menu, ['Group commands by kind: play, state, download, info.', 'Every context-menu command also exists in the main menu.', 'The download command follows the state: Download, Pause Download, Resume Download or Try Download Again, all on ⌘D. Cancel Download or Remove Download sits beside it.', 'A waiting download offers only Cancel Download.', 'A menu may extend past the window; the system keeps it on the screen.', 'Context menus show no shortcuts and leave out what doesn’t apply, instead of dimming it.', 'Move Up and Move Down appear only in the Queue, and not while it is locked.']),
     componentSection('Tooltip', 'A help tag on hover. Describes what a control does, in a sentence fragment.', S.tooltip, []),
     componentSection('Alert', 'Interrupts only for a decision that can’t be undone, or a failure the listener must know about. In code: .alert or .confirmationDialog.', S.alert, ['Title as a question for decisions; the destructive button names the action.', 'Prefer undo over a confirmation where undo is possible (triage actions use ⌘Z).']),
     componentSection('Empty state', 'What a view shows when it has nothing to list. In code: ContentUnavailableView.', S.empty, ['Say what belongs here and how to get it, in one sentence.', 'Offer an action only when there is one obvious next step.']),

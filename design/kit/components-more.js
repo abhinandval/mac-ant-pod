@@ -137,6 +137,13 @@ function storageMeterSet() {
 function popoverFrame(title, content, component = false, w = 280) {
   return vbox({ component, name: 'Popover', w, pad: 16, gap: 12, radius: 14, fill: 'Background/Menu', stroke: 'Separator', effects: [blur(30), shadow(10, 30, 0.25)] }, [text(title, 'Headline'), ...content]);
 }
+// A popover with the arrow the system draws to what was clicked; `arrowX` is measured from its left edge.
+function popoverBelow(node, arrowX) {
+  const arrow = figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="11" viewBox="0 0 24 11"><path d="M0 11C6 11 9 0 12 0C15 0 18 11 24 11Z"/></svg>');
+  arrow.findAll((n) => n.type === 'VECTOR').forEach((v) => (v.fills = fill('Background/Menu')));
+  arrow.name = 'Arrow'; arrow.fills = [];
+  return box({ name: 'Popover with arrow', w: node.width, h: node.height + 11 }, [[node, { abs: [0, 11] }], [arrow, { abs: [arrowX - 12, 1] }]]);
+}
 function speedPopover(component = false) {
   return popoverFrame('Playback Speed', [
     hbox({ w: 248, justify: 'between' }, [text('1.2×', 'Title 2', 'Label/Primary', { weight: 'Semibold' }), text('Saves 6 min', 'Subheadline', 'Label/Secondary')]),

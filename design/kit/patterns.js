@@ -48,7 +48,7 @@ function buildPatterns(page) {
       patternFrame('Multiple selection', mode, [row(0, 'Unplayed', 'Selected'), row(1, 'Unplayed', 'Selected'), row(2, 'Unplayed'), row(3, 'In progress')]),
       vbox({ name: 'Shortcuts', gap: 8, w: 440 }, [
         text('Triage keys', 'Headline', 'Doc/Text'),
-        ...[['⌘↩', 'Add to the queue'], ['⇧⌘↩', 'Play next'], ['Delete', 'Remove from the Inbox or Queue'], ['⇧⌘U', 'Mark as played'], ['⇧⌘F', 'Favorite or unfavorite'], ['⌥⌘↑', 'Move up in the Queue'], ['⌥⌘↓', 'Move down in the Queue'], ['⌘D', 'Download (planned)'], ['Space', 'Play or pause'], ['⌘Z', 'Undo the last action']].map(([k, d]) =>
+        ...[['⌘↩', 'Add to the queue'], ['⇧⌘↩', 'Play next'], ['Delete', 'Remove from the Inbox or Queue'], ['⇧⌘U', 'Mark as played'], ['⇧⌘F', 'Favorite or unfavorite'], ['⌥⌘↑', 'Move up in the Queue'], ['⌥⌘↓', 'Move down in the Queue'], ['⌘D', 'Download, pause, resume or try again'], ['Space', 'Play or pause'], ['⌘Z', 'Undo the last action']].map(([k, d]) =>
           hbox({ gap: 12 }, [hbox({ mode, w: 64 }, [setTexts(inst(COMPONENT_SETS.keycap, { Key: '⌘' }), { Key: k })]), text(d, 'Body', 'Doc/Text')])),
       ]),
     ]),
@@ -67,7 +67,7 @@ function buildPatterns(page) {
 
   const errors = (mode) => section('Errors', 'Errors stay close to what failed. A feed error lives on its podcast; a download error on its row; a playback error in the player bar. Only failures that stop the listener from going on use an alert.',
     vbox({ gap: 16 }, [
-      hbox({ mode, pad: 16, fill: 'Background/Content', radius: 12 }, [setTexts(inst(COMPONENT_SETS.banner, { Type: 'Error' }), {})]),
+      hbox({ mode, pad: 16, fill: 'Background/Content', radius: 12 }, [setTexts(inst(COMPONENT_SETS.banner, { Type: 'Error', Layout: 'Inline' }), {})]),
       hbox({ gap: 24, align: 'start' }, [
         patternFrame('Row error', mode, [row(5, 'Failed'), row(6, 'Downloaded')]),
         vbox({ gap: 8, w: 440 }, [text('Writing error messages', 'Headline', 'Doc/Text'), ...[
@@ -88,8 +88,8 @@ function buildPatternsExtra(page, frames) {
       vbox({ gap: 8, w: 560 }, [text('Menu bar', 'Headline', 'Doc/Text'), ...[
         ['File', 'Add Podcast… ⌘N · Refresh All ⌘R · Refresh Podcast · Unsubscribe… · Import Subscriptions… · Export Subscriptions…'],
         ['Edit', 'Undo ⌘Z · Select All ⌘A · Find ⌘F'],
-        ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Favorites ⌘4 · History ⌘5 · Downloads ⌘6 (planned) · Show Inspector ⌃⌘I'],
-        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Move Up ⌥⌘↑ · Move Down ⌥⌘↓ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D (planned) · Show Notes · Copy Link'],
+        ['View', 'Inbox ⌘1 · Queue ⌘2 · All Episodes ⌘3 · Favorites ⌘4 · History ⌘5 · Downloads ⌘6 · Show Inspector ⌃⌘I'],
+        ['Episode', 'Play · Play Next ⇧⌘↩ · Add to Queue ⌘↩ · Move Up ⌥⌘↑ · Move Down ⌥⌘↓ · Remove ⌘⌫ · Mark as Played ⇧⌘U · Favorite ⇧⌘F · Download ⌘D · Remove Download · Show Notes · Copy Link'],
         ['Playback', 'Play/Pause Space · Skip Forward ⇧⌘→ · Skip Back ⇧⌘← · Speed · Sleep Timer (planned)'],
         ['Window, Help', 'Standard items'],
       ].map(([m, d]) => hbox({ gap: 12, align: 'start' }, [text(m, 'Body Emphasized', 'Doc/Text', { w: 100 }), text(d, 'Body', 'Doc/Muted', { w: 440 })]))]),

@@ -48,7 +48,9 @@ function rulesTable() {
     ['Regular · 760–1199 pt', 'Sidebar and list. Opening notes narrows the list, never below 320 pt; if it would, the window grows.'],
     ['Compact · below 760 pt', 'The sidebar stays until the listener hides it with the sidebar button or ⌃⌘S; it never hides or overlaps the list on its own. With it hidden, the window can narrow to 500 pt.'],
     ['Columns', 'Sidebar 180–300 pt (ideal 220). List at least 320 pt. Notes 260–400 pt (ideal 280). The user’s divider positions are restored.'],
-    ['Episode rows', 'Regular 600+: everything. Compact 420–599: drop the queue symbol and download percentage; “Download failed” becomes “Failed”. Narrow below 420: the duration joins the subtitle. Title and play button always stay.'],
+    ['Episode rows', 'Regular 600+: everything. Compact 420–599: drop the queue symbol, the download percentage and the bar of a paused download; “Download failed” becomes “Failed”. Narrow below 420: the duration joins the subtitle. Title and play button always stay.'],
+    ['Download rows', 'The progress bar is 160, 80 or 40 pt wide as Regular, Compact or Narrow. Narrow drops the time left. The action buttons always stay.'],
+    ['Banners', 'Below 600 pt the message wraps and the button moves under it.'],
     ['Text', 'One line per field with the ending truncated, and the full text in a tooltip and in Notes. Web addresses truncate in the middle. Text never shrinks to fit.'],
     ['Player bar', 'Regular 760+: everything. Compact 600–759: the sleep timer moves into More (…). Narrow below 600: the artwork hides and speed moves into More too. Below 420 the skip buttons go (keyboard and media keys still skip). The scrubber shrinks but never goes.'],
     ['Toolbar', 'Search shrinks first, then becomes a button. If that isn’t enough, the system moves items into the » menu one at a time from the right: Notes, Add, Refresh, then Lock. Sort and search stay.'],
@@ -93,6 +95,7 @@ function buildScreensAdaptive(page) {
   const LONG = 'The surprisingly long and winding history of how the humble shipping container quietly changed the entire world economy';
   const inbox = inboxContent();
   const longRow = (w) => [dateHeader(w, 'Today'), ...joinRows([row(1, 'Unplayed', 'Default', w), episodeRow({ state: 'Selected', status: 'Unplayed', title: LONG, podcast: 'Planet Money', seed: 0, label: 'PM', component: false, width: w, queued: false }), ...[[2], [3], [4, 'Downloaded'], [5]].map(([i, st = 'Unplayed']) => row(i, st, 'Default', w))])];
+  const downloads = (w) => joinRows([['Syntax: Episode 900', 'Downloading', 3, 'SY'], ['The science of second chances', 'No connection', 2, 'HI'], ['A map of everything', 'Paused', 5, 'RL'], ['Server components, two years in', 'Failed', 3, 'SY'], ['How a tiny bank changed lending', 'Downloaded', 0, 'PM']].map(([title, status, seed, label]) => downloadRow({ title, status, seed, label, width: w })));
   const tip = () => hbox({ name: 'Tooltip', pad: [3, 7], radius: 5, fill: 'Background/Tooltip', stroke: 'Separator', effects: [shadow(2, 6, 0.15)] }, [text(LONG, 'Callout', 'Label/Primary', { w: 320 })]);
   const pairs = [
     both((m) => section('5.0  Rules', 'Every size rule in one place. Sizes are in points, so the same rules cover window resizing, tiling and display density.', [rulesTable()], [], m)),
@@ -117,6 +120,8 @@ function buildScreensAdaptive(page) {
     ])),
     screen('5.14', 'Podcast at minimum', 'Below 600 points the artwork shrinks and the description is clamped to two lines with More.', (m) => appWindow(m, { width: 520, height: 560, collapsed: true, selected: 'Planet Money', title: 'Planet Money', subtitle: '355 episodes', player: 'Playing', content: (w) => [podcastHeader(w, { title: 'Planet Money', seed: 0, label: 'PM', longDesc: true, desc: 'The economy, explained, with stories and surprises. Every episode takes one idea and follows it all the way down, from the people it affects to the numbers behind it.' }), ...podcastRows(w, [[0, 'In progress'], [4, 'Unplayed'], [0, 'Downloaded'], [4, 'Played']])] })),
     screen('5.15', 'Long titles', 'A title that doesn’t fit ends with “…”; hovering shows it in full, and Notes shows it wrapped.', (m) => appWindow(m, { width: 1000, height: 560, player: 'Playing', content: longRow, overlay: [[tip(), 344, 210]] })),
+    screen('5.16', 'Download rows at three widths', 'The same five downloads as Regular, Compact and Narrow rows.', () => vbox({ gap: 24 }, [640, 480, 340].map((w) => vbox({ gap: 8 }, [text(`${rowDensity(w)} · ${w} pt`, 'Headline', 'Doc/Text'), vbox({ name: 'List', w, radius: 10, fill: 'Background/Content', stroke: 'Separator', pad: [4, 0], clip: true }, downloads(w))])))),
+    screen('5.17', 'Offline at minimum', 'The banner wraps its message and keeps its button.', (m) => offlineWindow(m, { width: 500, height: 400, collapsed: true })),
   ];
-  placePairs(page, pairs, { title: 'Screens · Adaptive', subtitle: 'How the window behaves when it is resized, tiled, or shown at another display density.', index: '5.0 Rules · 5.1 Display density · 5.2 Tiling · 5.3 Wide · 5.4–5.5 Regular · 5.6–5.7 Compact · 5.8–5.9 Minimum · 5.10 Rows · 5.11 Player bar · 5.12 Toolbar · 5.13 Grid · 5.14 Podcast · 5.15 Long titles' });
+  placePairs(page, pairs, { title: 'Screens · Adaptive', subtitle: 'How the window behaves when it is resized, tiled, or shown at another display density.', index: '5.0 Rules · 5.1 Display density · 5.2 Tiling · 5.3 Wide · 5.4–5.5 Regular · 5.6–5.7 Compact · 5.8–5.9 Minimum · 5.10 Rows · 5.11 Player bar · 5.12 Toolbar · 5.13 Grid · 5.14 Podcast · 5.15 Long titles · 5.16 Download rows · 5.17 Offline' });
 }
