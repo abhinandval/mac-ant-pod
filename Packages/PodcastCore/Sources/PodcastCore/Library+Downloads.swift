@@ -29,6 +29,18 @@ extension Library {
         .removeDuplicates().values(in: database)
     }
 
+    /// The podcast's episodes with a download, whatever its state.
+    public func downloadedEpisodeIDs(podcastID: Int64) throws -> [Int64] {
+        try database.read {
+            try Int64.fetchAll(
+                $0,
+                sql: """
+                    SELECT download.episodeId FROM download JOIN episode ON episode.id = download.episodeId
+                    WHERE episode.podcastId = ?
+                    """, arguments: [podcastID])
+        }
+    }
+
     /// Asks for episodes to be downloaded, in the given order, and queues those that aren't queued yet.
     /// Paused and failed downloads wait for their turn again; finished ones stay as they are.
     func requestDownloads(_ ids: [Int64]) throws {

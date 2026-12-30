@@ -231,6 +231,21 @@ actor FakeTransfers {
         #expect(await transfers.started.last?.resumeData == Data("half".utf8))
     }
 
+    @Test func unsubscribingStopsTransfersAndDeletesFiles() async throws {
+        try service.download([a, b])
+        try await eventually { await transfers.running.count == 2 }
+        try await transfers.finish("A")
+        try await eventually { try state(a) == .downloaded }
+        let podcast = try #require(try await library.podcasts().first)
+        #expect(try Set(library.downloadedEpisodeIDs(podcastID: podcast.id)) == [a, b])
+
+        try await service.unsubscribe(podcastID: podcast.id)
+        #expect(try await library.podcasts().isEmpty)
+        #expect(try files().isEmpty)
+        try await eventually { await transfers.running.isEmpty }
+        #expect(service.errorMessage == nil)
+    }
+
     @Test func aMissingFileIsStreamedInstead() async throws {
         try service.download([a])
         try await eventually { await transfers.running["A"] != nil }

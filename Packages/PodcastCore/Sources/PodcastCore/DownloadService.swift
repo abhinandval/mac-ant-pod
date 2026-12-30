@@ -131,6 +131,12 @@ public final class DownloadService {
         for file in files { try deleteFile(named: file) }
     }
 
+    /// Unsubscribing also forgets the podcast's episodes, so nothing could delete their files afterwards.
+    public func unsubscribe(podcastID: Int64) async throws {
+        try remove(try library.downloadedEpisodeIDs(podcastID: podcastID))
+        try await library.unsubscribe(podcastID: podcastID)
+    }
+
     // MARK: Transfers
 
     /// The transfers end on their own time and then make room for the next ones.
