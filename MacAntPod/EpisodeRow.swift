@@ -36,6 +36,8 @@ struct EpisodeRowFrame<Detail: View, Trailing: View>: View {
     let episode: EpisodeSummary
     let state: RowState
     var showsArtwork = true
+    /// Dims what can't be played right now. The text stays readable, because sorting episodes still works.
+    var isDimmed = false
     let spokenDescription: String
     /// Offered to VoiceOver when the details can be clicked, because they are spoken as one sentence.
     var showDetails: (() -> Void)?
@@ -45,7 +47,7 @@ struct EpisodeRowFrame<Detail: View, Trailing: View>: View {
     var body: some View {
         HStack(spacing: 8) {
             indicator.frame(width: 10).accessibilityHidden(true)
-            if showsArtwork { ArtworkView(url: episode.artworkURL, size: 40) }
+            if showsArtwork { ArtworkView(url: episode.artworkURL, size: 40).opacity(isDimmed ? 0.35 : 1) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(episode.title)
                     .fontWeight(episode.isNew || state.isCurrent ? .semibold : .regular)
@@ -109,12 +111,15 @@ struct EpisodeRow: View {
     let showsQueued: Bool
     let density: RowDensity
     let state: RowState
+    /// Offline, and not downloaded.
+    let needsConnection: Bool
     let togglePlay: () -> Void
     let unfavorite: () -> Void
 
     var body: some View {
         EpisodeRowFrame(
-            episode: episode, state: state, showsArtwork: showsPodcast, spokenDescription: spokenDescription
+            episode: episode, state: state, showsArtwork: showsPodcast, isDimmed: needsConnection,
+            spokenDescription: spokenDescription
         ) {
             Text(subtitle).lineLimit(1)
             if let progress {
@@ -138,7 +143,7 @@ struct EpisodeRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            RowPlayButton(state: state, action: togglePlay)
+            RowPlayButton(state: state, action: togglePlay).opacity(needsConnection ? 0.35 : 1)
         }
     }
 

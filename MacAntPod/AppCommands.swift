@@ -13,11 +13,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut("n")
             Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
                 .keyboardShortcut("r")
-                .disabled(model.isRefreshing || model.podcasts.isEmpty)
+                .disabled(!model.canRefreshAll)
             Divider()
             // The sidebar's context menu repeats these; the menu bar makes them reachable by keyboard.
             Button("Refresh Podcast") { if let podcast = model.selectedPodcast { model.refresh(podcast) } }
-                .disabled(model.selectedPodcast == nil)
+                .disabled(model.selectedPodcast == nil || !model.canRefresh)
             Button("Unsubscribe…") { model.podcastToRemove = model.selectedPodcast }
                 .disabled(model.selectedPodcast == nil)
         }

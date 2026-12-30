@@ -5,6 +5,7 @@ struct EpisodeList: View {
     /// Set when the list shows a single podcast.
     let podcast: Podcast?
     @Bindable var browser: EpisodeBrowser
+    @Environment(AppModel.self) private var model
     @Environment(Player.self) private var player
     @State private var density = RowDensity.regular
 
@@ -33,7 +34,17 @@ struct EpisodeList: View {
             density = $0
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if browser.filter == .all { FilterBar(browser: browser) }
+            VStack(spacing: 0) {
+                // In Downloads each row says that it waits for a connection.
+                if !model.downloads.isOnline, !model.hidesOfflineBanner, browser.filter != .downloads {
+                    OfflineBanner {
+                        browser.filter = .downloads
+                    } dismiss: {
+                        model.hidesOfflineBanner = true
+                    }
+                }
+                if browser.filter == .all { FilterBar(browser: browser) }
+            }
         }
         .overlay {
             if browser.episodes?.isEmpty == true, podcast?.lastError == nil { emptyMessage }
@@ -58,7 +69,8 @@ struct EpisodeList: View {
             } else {
                 EpisodeRow(
                     episode: episode, showsPodcast: podcast == nil, showsQueued: browser.filter != .queue,
-                    density: density, state: state
+                    density: density, state: state,
+                    needsConnection: !model.downloads.isOnline && !episode.isDownloaded
                 ) {
                     browser.play(episode)
                 } unfavorite: {

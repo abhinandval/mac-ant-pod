@@ -45,7 +45,7 @@ struct LibraryView: View {
                         PodcastRow(podcast: podcast)
                             .tag(EpisodeFilter.podcast(podcast.id))
                             .contextMenu {
-                                Button("Refresh") { model.refresh(podcast) }
+                                Button("Refresh") { model.refresh(podcast) }.disabled(!model.canRefresh)
                                 Divider()
                                 Button("Unsubscribe…", role: .destructive) { model.podcastToRemove = podcast }
                             }
@@ -103,7 +103,7 @@ struct LibraryView: View {
                 }
                 ToolbarItemGroup {
                     Button("Refresh All", systemImage: "arrow.clockwise") { model.refreshAll() }
-                        .disabled(model.isRefreshing || model.podcasts.isEmpty)
+                        .disabled(!model.canRefreshAll)
                         .help("Check all podcasts for new episodes")
                     Button("Add Podcast", systemImage: "plus") { model.isAddingPodcast = true }
                         .help("Find a podcast or add one by its feed address")

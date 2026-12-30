@@ -17,6 +17,8 @@ final class AppModel {
     private(set) var downloadTotals = DownloadTotals()
     private(set) var isRefreshing = false
     private(set) var isImporting = false
+    /// The listener closed the offline banner; it comes back the next time the network goes.
+    var hidesOfflineBanner = false
     var isAddingPodcast = false
     var isChoosingImport = false
     var isExporting = false
@@ -47,7 +49,10 @@ final class AppModel {
         do { try downloads.start() } catch { errorMessage = error.localizedDescription }
         Task {
             // Anything but a certain "no" counts, such as a VPN that connects on demand.
-            for await path in NWPathMonitor() { downloads.isOnline = path.status != .unsatisfied }
+            for await path in NWPathMonitor() {
+                downloads.isOnline = path.status != .unsatisfied
+                if downloads.isOnline { hidesOfflineBanner = false }
+            }
         }
     }
 
@@ -82,6 +87,10 @@ final class AppModel {
             }
         }
     }
+
+    var canRefresh: Bool { downloads.isOnline }
+
+    var canRefreshAll: Bool { canRefresh && !isRefreshing && !podcasts.isEmpty }
 
     func refresh(_ podcast: Podcast) {
         Task { await perform { try await feeds.refresh(podcast) } }
