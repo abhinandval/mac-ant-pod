@@ -117,6 +117,10 @@ struct EpisodeRow: View {
                     state.isSelected ? .primary : nil)
             }
         } trailing: {
+            DownloadStatus(episode: episode, density: density, isSelected: state.isSelected)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             if episode.isFavorite {
                 Button("Remove from Favorites", systemImage: "star.fill", action: unfavorite)
                     .labelStyle(.iconOnly)
@@ -181,10 +185,21 @@ struct EpisodeRow: View {
             parts.append(String(localized: "Unplayed"))
         }
         if !episode.isPlayed, let remaining { parts.append(remaining) }
+        if let downloadState = episode.downloadState { parts.append(spoken(downloadState)) }
         if episode.isFavorite { parts.append(String(localized: "Favorite")) }
         if showsQueued, episode.isQueued { parts.append(String(localized: "In the queue")) }
         if showsPodcast { parts.append(episode.podcastTitle) }
         parts.append(episode.publishedAt.formatted(date: .long, time: .omitted))
         return parts.joined(separator: ", ")
+    }
+
+    private func spoken(_ state: DownloadState) -> String {
+        switch state {
+        case .waiting: String(localized: "Waiting to download")
+        case .downloading: String(localized: "Downloading")
+        case .paused: String(localized: "Download paused")
+        case .failed: String(localized: "Download failed")
+        case .downloaded: String(localized: "Downloaded")
+        }
     }
 }

@@ -9,7 +9,7 @@ struct MacAntPodApp: App {
         Window("MacAntPod", id: "main") {
             Group {
                 if let model = delegate.model {
-                    LibraryView().environment(model).environment(model.player)
+                    LibraryView().environment(model).environment(model.player).environment(model.downloads)
                 } else {
                     ContentUnavailableView(
                         "Your Library Couldn’t Be Opened", systemImage: "exclamationmark.triangle",
